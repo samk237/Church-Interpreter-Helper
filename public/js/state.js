@@ -2,7 +2,7 @@ import { WORD_LISTS, SCRIPTURE_LISTS } from "/data/word-lists.js";
 import { TOPICS } from "/data/topics.js";
 import { buildGlossary } from "/lib/glossary.js";
 import { lookupScripture } from "./scripture.js";
-import { getItem, onDataChange, setItem } from "./sync.js";
+import { getAll, getItem, onDataChange, removeItem, setItem } from "./sync.js";
 
 // ---------- safe localStorage ----------
 export function load(key, fallback) {
@@ -45,24 +45,55 @@ export const wordLists = WORD_LISTS;
 export const scriptureLists = SCRIPTURE_LISTS;
 export const topics = TOPICS;
 
-// ---------- flashcard topics: data/topics.js, plus the topic you pick for your own words ----------
-const topicOrder = new Map(TOPICS.map((t, i) => [t.id, i]));
-let topicIndex = { glossary: null, byEntry: new Map() };
+// ---------- flashcard topics ----------
+// Three sources: data/topics.js (built in), topics you make in the app (synced, "my-…" ids, each with its own
+// word list), and the built-in topic you pick for one of your own words (stored on the word).
+let topicsVersion = 0;
+/** Topics you made in the app, oldest first. */
+export const myTopics = () => Object.values(getAll("topics")).sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
+const allTopics = () => [...myTopics(), ...TOPICS];
+function topicsChanged() {
+  topicsVersion += 1;
+  document.dispatchEvent(new Event("topics-changed"));
+}
+onDataChange((changed) => changed.has("topics") && topicsChanged()); // made or edited on another device
+
+/** Save a topic you made (new when there's no id). Returns it. */
+export function saveMyTopic({ id, title, words }) {
+  const before = id ? getItem("topics", id) : null;
+  const topic = {
+    id: id ?? `my-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+    title: String(title).trim().slice(0, 60),
+    words: [...new Set(words)].slice(0, 500),
+    createdAt: before?.createdAt ?? Date.now(),
+  };
+  setItem("topics", topic.id, topic);
+  topicsChanged();
+  return topic;
+}
+export function deleteMyTopic(id) {
+  removeItem("topics", id);
+  topicsChanged();
+}
+
+let topicIndex = { glossary: null, version: -1, byEntry: new Map(), order: new Map() };
 /** Topic ids a word is in, in menu order. */
 export function topicIdsOf(entry) {
-  if (topicIndex.glossary !== glossary) {
+  if (topicIndex.glossary !== glossary || topicIndex.version !== topicsVersion) {
+    const topicsNow = allTopics();
+    const order = new Map(topicsNow.map((t, i) => [t.id, i]));
     const byEntry = new Map();
     const add = (e, id) => {
-      if (!e || !topicOrder.has(id)) return;
+      if (!e || !order.has(id)) return;
       byEntry.set(e.id, new Set([...(byEntry.get(e.id) ?? []), id]));
     };
-    for (const t of TOPICS) for (const ko of t.words) add(glossary.get(ko), t.id);
+    for (const t of topicsNow) for (const ko of t.words ?? []) add(glossary.get(ko), t.id);
     for (const e of glossary.entries) for (const id of e.topics) add(e, id);
-    topicIndex = { glossary, byEntry };
+    topicIndex = { glossary, version: topicsVersion, byEntry, order };
   }
-  return [...(topicIndex.byEntry.get(entry.id) ?? [])].sort((a, b) => topicOrder.get(a) - topicOrder.get(b));
+  return [...(topicIndex.byEntry.get(entry.id) ?? [])].sort((a, b) => topicIndex.order.get(a) - topicIndex.order.get(b));
 }
-export const topicTitle = (id) => TOPICS.find((t) => t.id === id)?.title ?? id;
+export const topicTitle = (id) => allTopics().find((t) => t.id === id)?.title ?? id;
 /** The words in a topic (unreviewed AI words stay out). */
 export const topicEntries = (id) => glossary.entries.filter((e) => !e.ai && topicIdsOf(e).includes(id));
 /** Your own (added) word behind a glossary entry, if there is one. */

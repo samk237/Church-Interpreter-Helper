@@ -5,7 +5,7 @@
 import { loginPage, makeSessionToken, passwordMatches, readCookie, verifySessionToken } from "../server/core/auth.js";
 
 const COOKIE = "cih_session";
-const PUBLIC = [/^\/icons\//, /^\/manifest\.webmanifest$/, /^\/favicon\.ico$/];
+const PUBLIC = [/^\/icons\//, /^\/fonts\//, /^\/manifest\.webmanifest$/, /^\/favicon\.ico$/];
 const MAX_FAILS = 10;
 const LOCK_MS = 15 * 60 * 1000;
 

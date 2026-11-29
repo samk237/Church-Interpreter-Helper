@@ -10,10 +10,11 @@
  *   decks     id = deck id       — saved scan decks
  *   sessions  id = session id    — interpreting sessions (transcripts)
  *   prefs     id = "settings" / "study"
+ *   topics    id = topic id      — flashcard topics you made in the app ({ id, title, words, createdAt })
  */
 import { removeWord, upsertWord } from "./custom-words.js";
 
-export const COLLECTIONS = ["words", "progress", "decks", "sessions", "prefs"];
+export const COLLECTIONS = ["words", "progress", "decks", "sessions", "prefs", "topics"];
 /** Collections the browser syncs directly (words go through /api/custom-words so their rules apply). */
 export const CLIENT_COLLECTIONS = COLLECTIONS.filter((c) => c !== "words");
 

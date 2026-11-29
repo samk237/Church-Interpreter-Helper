@@ -76,7 +76,7 @@ app.use((req, res, next) => (req.path === "/api/sync" ? syncJson : smallJson)(re
 
 const PHONE_CODE = PHONE_MODE ? loadOrCreateCode(path.join(__dirname, ".phone-code")) : null;
 if (PHONE_MODE) {
-  const gate = createPhoneGate({ code: PHONE_CODE, publicPaths: ["/icons/", "/manifest.webmanifest", "/favicon.ico"] });
+  const gate = createPhoneGate({ code: PHONE_CODE, publicPaths: ["/icons/", "/fonts/", "/manifest.webmanifest", "/favicon.ico"] });
   app.post("/unlock", express.urlencoded({ extended: false, limit: "2kb" }), gate.unlockHandler);
   app.use(gate.middleware);
 }

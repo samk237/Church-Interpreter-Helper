@@ -8,7 +8,7 @@
  * Each item remembers when it last changed; the newest change wins.
  * (Words have their own API — see state.js.)
  */
-const COLLECTIONS = ["progress", "decks", "sessions", "prefs"];
+const COLLECTIONS = ["progress", "decks", "sessions", "prefs", "topics"];
 const cacheKey = (c) => `cih.data.v2.${c}`;
 const PENDING_KEY = "cih.pending.v2";
 const MAX_ITEM_CHARS = 1_400_000;
@@ -117,13 +117,27 @@ async function push() {
       size += n;
     }
     if (batch.length) batches.push(batch);
+    const send = (items) => fetch("/api/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items }) });
+    // Done — unless the item changed again while it was being sent.
+    const sent = (items) => {
+      for (const it of items) if (data[it.c]?.[it.id]?.t === it.t) pending.delete(pkey(it.c, it.id));
+      savePending();
+    };
     for (const b of batches) {
-      const r = await fetch("/api/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: b }) });
+      let r = await send(b);
+      // One item the server refuses (e.g. an older server) mustn't hold back the rest: send them one by one.
+      if (r.status === 400 && b.length > 1) {
+        for (const it of b) {
+          r = await send([it]);
+          if (r.status === 400) console.warn(`Sync refused ${it.c}/${it.id}:`, (await r.json().catch(() => ({}))).error);
+          else if (!r.ok) throw new Error(`status ${r.status}`);
+          sent([it]);
+        }
+        continue;
+      }
       if (r.status === 400) console.warn("Sync refused:", (await r.json().catch(() => ({}))).error);
       else if (!r.ok) throw new Error(`status ${r.status}`);
-      // Done — unless the item changed again while it was being sent.
-      for (const it of b) if (data[it.c]?.[it.id]?.t === it.t) pending.delete(pkey(it.c, it.id));
-      savePending();
+      sent(b);
     }
     setStatus("synced");
   } catch {

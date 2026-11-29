@@ -1,4 +1,5 @@
-import { fetchScripture, getGlossary, scriptureLists, topicEntries, topicIdsOf, topics, topicTitle, wordLists } from "./state.js";
+import { fetchScripture, getGlossary, myTopics, scriptureLists, topicEntries, topicIdsOf, topics, topicTitle, wordLists } from "./state.js";
+import { openTopicEditor } from "./topic-editor.js";
 import { getAll, getItem, onDataChange, setItem } from "./sync.js";
 import { h, renderEntry, renderPassages } from "./dom.js";
 
@@ -24,8 +25,19 @@ export function initStudy() {
   deckSelect.addEventListener("change", () => {
     prefs.deck = deckSelect.value;
     savePrefs();
+    updateTopicTools();
     startRound();
   });
+  // Topics you make: a small "＋ New topic" under the deck menu, and "Edit topic" when one of yours is chosen.
+  const topicDone = (id) => {
+    prefs.deck = id ? `topic:${id}` : "star";
+    savePrefs();
+    populateDecks();
+    startRound();
+  };
+  $("newTopicBtn").addEventListener("click", () => openTopicEditor(null, topicDone));
+  $("editTopicBtn").addEventListener("click", () => openTopicEditor(deckSelect.value.slice(6), topicDone));
+  document.addEventListener("topics-changed", populateDecks);
   directionSelect.addEventListener("change", () => {
     prefs.direction = directionSelect.value;
     savePrefs();
@@ -71,6 +83,7 @@ function populateDecks() {
         ["all", `All words (${studyable.length})`],
       ],
     ],
+    ["My topics", myTopics().map((t) => [`topic:${t.id}`, `${t.title} (${topicEntries(t.id).length})`])],
     [
       "Topics",
       [
@@ -91,6 +104,11 @@ function populateDecks() {
   }
   const values = groups.flatMap(([, options]) => options.map(([v]) => v));
   deckSelect.value = values.includes(prefs.deck) ? prefs.deck : "star";
+  updateTopicTools();
+}
+
+function updateTopicTools() {
+  $("editTopicBtn").hidden = !deckSelect.value.startsWith("topic:my-");
 }
 
 function deckCards(deckId) {

@@ -12,8 +12,8 @@
       } catch (e) {}
     </script>
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#1a1d22" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f6f3ea" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1b1c18" media="(prefers-color-scheme: dark)" />
     <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
     <link rel="icon" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
@@ -21,6 +21,8 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Interpreter" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="preload" href="/fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
@@ -32,8 +34,14 @@
         <button class="tab" data-view="glossary" role="tab">Glossary</button>
       </nav>
       <div class="top-actions">
-        <button id="themeBtn" class="icon-btn" title="Theme" aria-label="Switch theme">◐</button>
-        <button id="settingsBtn" class="icon-btn" title="Settings" aria-label="Settings" aria-expanded="false">⚙</button>
+        <button id="themeBtn" class="icon-btn" title="Theme" aria-label="Switch theme"></button>
+        <button id="settingsBtn" class="icon-btn" title="Settings" aria-label="Settings" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+            <circle cx="15" cy="7" r="2" />
+            <circle cx="9" cy="17" r="2" />
+          </svg>
+        </button>
       </div>
     </header>
 
@@ -79,7 +87,7 @@
         </div>
         <div class="session-actions">
           <button id="exportSessionBtn" class="ghost-btn small">Export</button>
-          <button id="manageSessionsBtn" class="pill-btn small">Sessions</button>
+          <button id="manageSessionsBtn" class="ghost-btn small">Sessions</button>
         </div>
       </div>
 
@@ -102,11 +110,17 @@
     <!-- ================= FLASHCARDS ================= -->
     <section id="view-study" class="view">
       <div class="study-controls">
-        <label class="field-inline">
-          <span>Deck</span>
-          <select id="deckSelect"></select>
-        </label>
-        <label class="field-inline">
+        <div class="deck-field">
+          <label class="field-inline">
+            <span>Deck</span>
+            <select id="deckSelect"></select>
+          </label>
+          <div class="deck-tools">
+            <button id="editTopicBtn" class="text-btn" type="button" hidden>Edit topic</button>
+            <button id="newTopicBtn" class="text-btn" type="button">＋ New topic</button>
+          </div>
+        </div>
+        <label class="field-inline direction-field">
           <span>Direction</span>
           <select id="directionSelect">
             <option value="ko-en">Korean → English</option>
@@ -149,6 +163,11 @@
       </div>
       <div id="glossaryTable" class="glossary-table"></div>
     </section>
+
+    <!-- ================= TOPIC DIALOG (Flashcards → New topic) ================= -->
+    <dialog id="topicDialog" class="modal">
+      <form id="topicForm" class="modal-card"></form>
+    </dialog>
 
     <!-- ================= SESSION DIALOG ================= -->
     <dialog id="sessionDialog" class="modal">

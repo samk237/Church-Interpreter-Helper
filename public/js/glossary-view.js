@@ -1,4 +1,4 @@
-import { addCustomWord, aiReviewCount, confirmAiWord, deleteCustomWord, getGlossary, listBadge, ownWord, setWordTopic, topicIdsOf, topics, wordLists } from "./state.js";
+import { addCustomWord, aiReviewCount, confirmAiWord, deleteCustomWord, getGlossary, listBadge, myTopics, ownWord, setWordTopic, topicIdsOf, topics, wordLists } from "./state.js";
 import { download, h } from "./dom.js";
 
 const $ = (id) => document.getElementById(id);
@@ -6,14 +6,23 @@ const RENDER_LIMIT = 400;
 
 export function initGlossaryView() {
   const filter = $("glossaryListFilter");
-  filter.append(h("option", { value: "all" }, "All words"));
-  filter.append(h("option", { value: "ai", id: "aiFilterOption" }, "🤖 AI — needs review"));
-  filter.append(
-    h("optgroup", { label: "Topics" }, ...topics.map((t) => h("option", { value: `topic:${t.id}` }, t.title)), h("option", { value: "topic:unsorted" }, "Not sorted yet"))
-  );
-  filter.append(
-    h("optgroup", { label: "Original word lists" }, ...wordLists.map((l) => h("option", { value: l.id }, l.title)), h("option", { value: "custom" }, "My added words"))
-  );
+  const fillFilter = () => {
+    const keep = filter.value;
+    const groups = [
+      h("option", { value: "all" }, "All words"),
+      h("option", { value: "ai", id: "aiFilterOption" }, "🤖 AI — needs review"),
+      myTopics().length ? h("optgroup", { label: "My topics" }, ...myTopics().map((t) => h("option", { value: `topic:${t.id}` }, t.title))) : null,
+      h("optgroup", { label: "Topics" }, ...topics.map((t) => h("option", { value: `topic:${t.id}` }, t.title)), h("option", { value: "topic:unsorted" }, "Not sorted yet")),
+      h("optgroup", { label: "Original word lists" }, ...wordLists.map((l) => h("option", { value: l.id }, l.title)), h("option", { value: "custom" }, "My added words")),
+    ];
+    filter.replaceChildren(...groups.filter(Boolean));
+    filter.value = [...filter.options].some((o) => o.value === keep) ? keep : "all";
+  };
+  fillFilter();
+  document.addEventListener("topics-changed", () => {
+    fillFilter();
+    renderGlossary();
+  });
   topics.forEach((t) => $("addWordTopic").append(h("option", { value: t.id }, t.title)));
 
   let t;

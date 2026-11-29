@@ -12,6 +12,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
+import { GATE_PAGE_CSS } from "./core/auth.js";
 
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I/L
 const CODE_LENGTH = 8;
@@ -148,20 +149,12 @@ function unlockPage({ error = "" } = {}) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Interpreter Helper — unlock</title>
-<style>
-:root{--bg:#f7f7f5;--card:#fff;--text:#1b1d22;--muted:#5f6470;--border:#dfe1e6;--accent:#2f5bd3;--err:#b42318}
-@media (prefers-color-scheme:dark){:root{--bg:#111316;--card:#1a1d22;--text:#eceef2;--muted:#a3a9b5;--border:#2c3038;--accent:#8fb0ff;--err:#ff8a80}}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Noto Sans KR",sans-serif;padding:16px}
-form{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:24px;width:min(360px,100%)}
-h1{font-size:1.25rem;margin:0 0 6px}p{color:var(--muted);margin:0 0 16px}
-input{width:100%;font:inherit;font-size:1.4rem;letter-spacing:.15em;text-transform:uppercase;text-align:center;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text)}
-button{margin-top:12px;width:100%;font:inherit;font-weight:600;padding:12px;border:0;border-radius:10px;background:var(--accent);color:#fff}
-@media (prefers-color-scheme:dark){button{color:#0d1424}}
-.err{color:var(--err);margin:12px 0 0}
-</style></head><body>
+<style>${GATE_PAGE_CSS}
+input{font-size:1.4rem;letter-spacing:.15em;text-transform:uppercase;text-align:center}</style></head><body>
 <form method="post" action="/unlock">
-<h1>Interpreter Helper</h1>
-<p>Enter the access code shown on your Mac (or scan its QR code).</p>
+<div class="brand">Interpreter <span>Helper</span></div>
+<h1>Unlock this device.</h1>
+<p>Enter the access code shown on your Mac, or scan its QR code.</p>
 <input name="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" required autofocus>
 <button type="submit">Unlock this device</button>
 ${error ? `<p class="err">${esc(error)}</p>` : ""}

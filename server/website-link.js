@@ -14,7 +14,7 @@ import { planSync } from "./core/user-data.js";
 import { createD1Store } from "./web/d1-store.js";
 
 const API = "https://api.cloudflare.com/client/v4";
-const LABELS = { words: ["word", "words"], progress: ["flashcard result", "flashcard results"], decks: ["saved deck", "saved decks"], sessions: ["session", "sessions"], prefs: ["setting", "settings"] };
+const LABELS = { words: ["word", "words"], progress: ["flashcard result", "flashcard results"], decks: ["saved deck", "saved decks"], sessions: ["session", "sessions"], prefs: ["setting", "settings"], topics: ["topic", "topics"] };
 
 /** An error whose message is written for the user. */
 export class LinkError extends Error {}

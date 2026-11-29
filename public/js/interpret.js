@@ -473,7 +473,8 @@ function renderChatLog() {
       h(
         "li",
         { class: "chat-empty" },
-        h("p", {}, "Type a Korean or English word — matches from your lists appear instantly as you type."),
+        h("h2", { class: "empty-title" }, "Type what you hear. ", h("em", {}, "Your lists answer first.")),
+        h("p", {}, "Korean or English words and phrases match as you type."),
         h("p", {}, "Scripture: ", h("kbd", {}, "롬 8:28"), " ", h("kbd", {}, "요 3장 16-18절"), " ", h("kbd", {}, "Eph 6:10-18; Jas 4:7")),
         h("p", {}, "Before the service, paste the sermon notes or bulletin to see every glossary word in it and turn them into flashcards.")
       )

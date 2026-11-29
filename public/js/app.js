@@ -24,7 +24,13 @@ function showView(name) {
 
 // ---------- theme: system (default) / light / dark ----------
 const THEME_KEY = "cih.theme";
-const themeLabel = { system: "◐", light: "☀", dark: "☾" };
+// Line icons for the theme button (fixed strings, safe to set as HTML).
+const svg = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
+const themeIcon = {
+  system: svg('<circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" />'),
+  light: svg('<circle cx="12" cy="12" r="3.6" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" />'),
+  dark: svg('<path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" />'),
+};
 
 function currentTheme() {
   try {
@@ -44,7 +50,7 @@ function applyTheme(choice) {
   } catch {
     /* ignore */
   }
-  $("themeBtn").textContent = themeLabel[choice];
+  $("themeBtn").innerHTML = themeIcon[choice];
   $("themeBtn").title = `Theme: ${choice} (tap to change)`;
   document.querySelectorAll("[data-theme-choice]").forEach((b) => {
     const on = b.dataset.themeChoice === choice;

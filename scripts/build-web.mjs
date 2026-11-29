@@ -14,6 +14,6 @@ for (const file of ["word-lists.js", "topics.js"]) fs.copyFileSync(path.join(roo
 // Bible books rarely change: let the browser keep them; everything else revalidates.
 fs.writeFileSync(
   path.join(dist, "_headers"),
-  ["/bible/*", "  Cache-Control: private, max-age=604800", "/*", "  X-Content-Type-Options: nosniff", "  Referrer-Policy: same-origin", ""].join("\n")
+  ["/bible/*", "  Cache-Control: private, max-age=604800", "/fonts/*", "  Cache-Control: public, max-age=2592000", "/*", "  X-Content-Type-Options: nosniff", "  Referrer-Policy: same-origin", ""].join("\n")
 );
 console.log("built dist/");

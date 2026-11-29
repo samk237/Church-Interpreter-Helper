@@ -57,7 +57,7 @@ Optional: copy `.env.local.example` to `.env.local` to add your ESV key and/or a
 
 ### Using it on your phone during a service
 
-1. On the Mac, run `npm run phone`. The terminal shows a QR code and an 8-character access code. The same QR code is in the app's ⚙ settings on the Mac.
+1. On the Mac, run `npm run phone`. The terminal shows a QR code and an 8-character access code. The same QR code is in the app's settings (the slider icon, top right) on the Mac.
 2. Make sure the phone is on the **same Wi-Fi** as the Mac, then scan the QR code with the phone's camera. The phone stays unlocked after that.
 3. Optional: use Share → **Add to Home Screen** so it opens full-screen like an app.
 
@@ -86,7 +86,7 @@ Everything sits behind your password, including the page, your lists, and the AP
 **Forgot the password, or want a new one?** Run `npm run web:setup` again, type the new password, and press Enter at each of the other questions. It reuses your saved keys, republishes the site, and merges data without deleting anything. Every device is signed out and signs in again with the new password.
 
 ### Light / dark mode
-The app follows your device's theme by default. Use the ◐ button (or ⚙ → Theme) to pick System, Light, or Dark.
+The app follows your device's theme by default. Tap the circle icon at the top right (or settings → Theme) to pick System, Light, or Dark. The look: warm charcoal (dark) or warm paper (light), a copper accent, Newsreader for headings and Bible text, and Hanken Grotesk for everything else. Both fonts are bundled in `public/fonts/` under the SIL Open Font License, so they work offline.
 
 ## What it does
 
@@ -107,7 +107,7 @@ Type references the way you'd jot them down:
 
 `Jn 3:16` · `Mt 16:16 -20` · `1Jn 3:8` · `롬 10:17` · `요한복음 3장 16-18절` · `시편 23편` · `Rom 8:1-2, 28` · `Eph 6:10-18; Jas 4:7` · `Matthew 4:23-5:2` · `Jude 3`
 
-All 66 books are supported, with English and Korean names and abbreviations. Verses appear side by side in English (ESV) and Korean (개역한글); you can switch to one language in ⚙ settings, with a Copy button. Lookups are instant and work offline, up to 200 verses per request.
+All 66 books are supported, with English and Korean names and abbreviations. Verses appear side by side in English (ESV) and Korean (개역한글); you can switch to one language in settings (the slider icon, top right), with a Copy button. Lookups are instant and work offline, up to 200 verses per request.
 
 | Bible | Source | License |
 |---|---|---|
@@ -123,7 +123,9 @@ Decks, grouped in the Deck menu:
 - **Topics:** every word sorted by subject. The topics are God, Jesus & the Holy Spirit · Salvation & grace · Sin & spiritual warfare · Christian life & character · Worship, prayer & offerings · Sacraments, feasts & ceremonies · The Bible & preaching · Bible phrases (with verses) · Church offices & organization · Missions, evangelism & ministry · Death, heaven & the end times · Theology, doctrine & church history · Other religions, shamanism & the occult · Darakbang terms · Emotions, personality & family · Health, illness & mental health · Society, work & news · Everyday words · Korean idioms, sayings & jokes. Words you add in the app appear in **Not sorted yet** until they're placed in a topic.
 - **Scripture** lists, **Saved decks** from a sermon scan, and the **Original word lists** (Word List #1, #2, …) plus My added words.
 
-Each card shows its topic at the top. To move a word to another topic, edit [`data/topics.js`](data/topics.js), then run `npm run web:deploy`.
+Each card shows its topic at the top. To move a built-in word to another topic, edit [`data/topics.js`](data/topics.js), then run `npm run web:deploy`.
+
+**Your own topics:** tap **＋ New topic** under the Deck menu. Name it, search for words (Korean or English) and tap to add them. It appears under **My topics** at the top of the Deck menu, on every device. Choose it and tap **Edit topic** to rename it, change its words, or delete it. Deleting a topic never deletes the words.
 Direction: KO→EN, EN→KO, or mixed. Spaced repetition uses Leitner boxes: **Space** flips the card, and **1 / 2 / 3** grade it Again / Good / Easy. Missed cards come back within the same round. Scripture cards show the full passage on the back. Progress is saved with your data, so it carries over between your phone and PC.
 
 ### Glossary tab
@@ -159,7 +161,7 @@ If no AI is available, you still get *Not in your word lists*, the glossary's ow
 Your **words, AI words waiting for review, flashcard progress, saved decks, sessions (transcripts), and settings** are all saved on the server. On the website that's Cloudflare, so **every phone, tablet and PC you sign in on shares the same data.** The theme, the open tab, and which session is open stay per device.
 
 - **Changes save instantly.** They go to Cloudflare right away. Your other devices show them within about a minute while the app is open, and right away when you switch back to it.
-- **It works offline too.** Each device keeps a copy, so a dropped signal mid-service doesn't stop you. Changes made offline are saved as soon as the connection is back. ⚙ settings shows the status.
+- **It works offline too.** Each device keeps a copy, so a dropped signal mid-service doesn't stop you. Changes made offline are saved as soon as the connection is back. Settings (the slider icon, top right) shows the status.
 - **Changes don't overwrite each other.** Each item remembers when it last changed, and the newest change wins. A phone that's been asleep can't wipe out newer progress from the PC, and deleted items stay deleted.
 - **Mac mode keeps its own copy** in `data/my-data.json`, so it works without internet. While it runs, it merges that copy with the website automatically: when it starts, when the app refreshes, and a couple of seconds after each change. The terminal shows each merge (`↕ Synced: …`). If the website can't be reached, the Mac carries on from its own copy and catches up later. This uses your Cloudflare sign-in from setup; if it ever asks, run `npx wrangler login`. To turn it off, add `SYNC_WITH_WEBSITE=off` to `.env.local`.
 - **`npm run sync`** does the same merge by hand, without starting the app. Nothing is deleted, and it's safe to run any time. `npm run sync -- --dry-run` shows what would change without changing anything.
