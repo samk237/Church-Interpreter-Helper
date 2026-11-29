@@ -1,4 +1,5 @@
 import { WORD_LISTS, SCRIPTURE_LISTS } from "/data/word-lists.js";
+import { TOPICS } from "/data/topics.js";
 import { buildGlossary } from "/lib/glossary.js";
 import { lookupScripture } from "./scripture.js";
 import { getItem, onDataChange, setItem } from "./sync.js";
@@ -42,6 +43,35 @@ const listeners = new Set();
 
 export const wordLists = WORD_LISTS;
 export const scriptureLists = SCRIPTURE_LISTS;
+export const topics = TOPICS;
+
+// ---------- flashcard topics: data/topics.js, plus the topic you pick for your own words ----------
+const topicOrder = new Map(TOPICS.map((t, i) => [t.id, i]));
+let topicIndex = { glossary: null, byEntry: new Map() };
+/** Topic ids a word is in, in menu order. */
+export function topicIdsOf(entry) {
+  if (topicIndex.glossary !== glossary) {
+    const byEntry = new Map();
+    const add = (e, id) => {
+      if (!e || !topicOrder.has(id)) return;
+      byEntry.set(e.id, new Set([...(byEntry.get(e.id) ?? []), id]));
+    };
+    for (const t of TOPICS) for (const ko of t.words) add(glossary.get(ko), t.id);
+    for (const e of glossary.entries) for (const id of e.topics) add(e, id);
+    topicIndex = { glossary, byEntry };
+  }
+  return [...(topicIndex.byEntry.get(entry.id) ?? [])].sort((a, b) => topicOrder.get(a) - topicOrder.get(b));
+}
+export const topicTitle = (id) => TOPICS.find((t) => t.id === id)?.title ?? id;
+/** The words in a topic (unreviewed AI words stay out). */
+export const topicEntries = (id) => glossary.entries.filter((e) => !e.ai && topicIdsOf(e).includes(id));
+/** Your own (added) word behind a glossary entry, if there is one. */
+export const ownWord = (entry) => customWords.find((w) => w.status !== "ai" && glossary.get(w.ko)?.id === entry.id);
+/** Put one of your own words in a topic ("" = no topic). Saved with your data, so every device sees it. */
+export async function setWordTopic(entry, topicId) {
+  const w = ownWord(entry);
+  if (w) await addCustomWord({ ...w, topics: topicId ? [topicId] : [] });
+}
 export const getGlossary = () => glossary;
 export const getCustomWords = () => customWords;
 export function onGlossaryChange(fn) {
@@ -68,11 +98,11 @@ export async function loadCustomWords() {
 }
 
 /** Save / update a word. status "confirmed" (default) or "ai"; `replaces` = old Korean spelling when editing. */
-export async function addCustomWord({ ko, en, note, alt, status = "confirmed", replaces }) {
+export async function addCustomWord({ ko, en, note, alt, status = "confirmed", replaces, topics }) {
   const r = await fetch("/api/custom-words", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ko, en, note, alt, status, replaces }),
+    body: JSON.stringify({ ko, en, note, alt, status, replaces, topics }),
   });
   const payload = await r.json();
   if (!r.ok) throw new Error(payload.error ?? "Could not save");

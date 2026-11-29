@@ -1,4 +1,4 @@
-import { addCustomWord, aiReviewCount, confirmAiWord, deleteCustomWord, getGlossary, listBadge, wordLists } from "./state.js";
+import { addCustomWord, aiReviewCount, confirmAiWord, deleteCustomWord, getGlossary, listBadge, ownWord, setWordTopic, topicIdsOf, topics, wordLists } from "./state.js";
 import { download, h } from "./dom.js";
 
 const $ = (id) => document.getElementById(id);
@@ -6,10 +6,15 @@ const RENDER_LIMIT = 400;
 
 export function initGlossaryView() {
   const filter = $("glossaryListFilter");
-  filter.append(h("option", { value: "all" }, "All lists"));
+  filter.append(h("option", { value: "all" }, "All words"));
   filter.append(h("option", { value: "ai", id: "aiFilterOption" }, "🤖 AI — needs review"));
-  wordLists.forEach((l) => filter.append(h("option", { value: l.id }, l.title)));
-  filter.append(h("option", { value: "custom" }, "My added words"));
+  filter.append(
+    h("optgroup", { label: "Topics" }, ...topics.map((t) => h("option", { value: `topic:${t.id}` }, t.title)), h("option", { value: "topic:unsorted" }, "Not sorted yet"))
+  );
+  filter.append(
+    h("optgroup", { label: "Original word lists" }, ...wordLists.map((l) => h("option", { value: l.id }, l.title)), h("option", { value: "custom" }, "My added words"))
+  );
+  topics.forEach((t) => $("addWordTopic").append(h("option", { value: t.id }, t.title)));
 
   let t;
   $("glossarySearch").addEventListener("input", () => {
@@ -24,7 +29,7 @@ export function initGlossaryView() {
     const form = e.target;
     const fd = new FormData(form);
     try {
-      await addCustomWord({ ko: fd.get("ko"), en: fd.get("en"), note: fd.get("note") });
+      await addCustomWord({ ko: fd.get("ko"), en: fd.get("en"), note: fd.get("note"), topics: fd.get("topic") ? [fd.get("topic")] : [] });
       form.reset();
       $("glossarySearch").value = fd.get("ko");
       renderGlossary();
@@ -53,10 +58,11 @@ export function initGlossaryView() {
 
 export function renderGlossary() {
   const g = getGlossary();
-  const results = g.search($("glossarySearch").value, {
-    list: $("glossaryListFilter").value || "all",
-    starredOnly: $("glossaryStarred").checked,
-  });
+  const filter = $("glossaryListFilter").value || "all";
+  const topic = filter.startsWith("topic:") ? filter.slice(6) : null;
+  let results = g.search($("glossarySearch").value, { list: topic ? "all" : filter, starredOnly: $("glossaryStarred").checked });
+  if (topic === "unsorted") results = results.filter((e) => !e.ai && !topicIdsOf(e).length);
+  else if (topic) results = results.filter((e) => topicIdsOf(e).includes(topic));
   const opt = document.getElementById("aiFilterOption");
   if (opt) opt.textContent = `🤖 AI — needs review (${aiReviewCount()})`;
   results.sort((a, b) => (b.ai - a.ai) || a.ko.localeCompare(b.ko, "ko")); // unreviewed AI words first
@@ -74,7 +80,8 @@ export function renderGlossary() {
           "div",
           { class: "g-en" },
           e.senses.map((s) => h("div", {}, s.en, ...s.lists.map((l) => h("span", { class: l === "ai" ? "badge ai" : "badge" }, listBadge(l))))),
-          ...[...new Set(e.senses.map((s) => s.note).filter(Boolean))].map((n) => h("div", { class: "note" }, "ⓘ ", n))
+          ...[...new Set(e.senses.map((s) => s.note).filter(Boolean))].map((n) => h("div", { class: "note" }, "ⓘ ", n)),
+          !e.ai && ownWord(e) ? topicPicker(e) : null
         ),
         e.ai ? reviewActions(e) : e.custom
           ? h(
@@ -94,6 +101,31 @@ export function renderGlossary() {
   if (results.length > RENDER_LIMIT) {
     table.append(h("p", { class: "muted small center" }, `Showing ${RENDER_LIMIT} — search to narrow down.`));
   }
+}
+
+/** Your own words: choose which flashcard topic they're in. */
+function topicPicker(e) {
+  const mine = ownWord(e)?.topics?.[0] ?? "";
+  const select = h(
+    "select",
+    {
+      class: "topic-pick",
+      "aria-label": `Flashcard topic for ${e.ko}`,
+      onchange: async () => {
+        select.disabled = true;
+        try {
+          await setWordTopic(e, select.value);
+        } catch (error) {
+          alert(error.message);
+          select.disabled = false;
+        }
+      },
+    },
+    h("option", { value: "" }, mine || topicIdsOf(e).length ? "No topic of my own" : "Topic: not sorted yet"),
+    ...topics.map((t) => h("option", { value: t.id }, `Topic: ${t.title}`))
+  );
+  select.value = mine;
+  return h("div", { class: "g-topic" }, select);
 }
 
 /** Review an AI-suggested word: confirm it, fix it, or throw it away. */

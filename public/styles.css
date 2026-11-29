@@ -748,8 +748,15 @@ input[type="checkbox"] {
   width: 100%;
   margin: 0 auto;
 }
-.study-controls select {
+/* Long deck names must not push the page wider than a phone screen. */
+.study-controls .field-inline {
+  min-width: 0;
   max-width: 100%;
+}
+.study-controls select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
 }
 .study-progress {
   max-width: 860px;
@@ -878,8 +885,19 @@ input[type="checkbox"] {
   gap: 8px;
   margin-top: 10px;
 }
-.add-word-form input {
+.add-word-form input,
+.add-word-form select {
   flex: 1 1 160px;
+  min-width: 0;
+}
+.g-topic {
+  margin-top: 6px;
+}
+.topic-pick {
+  max-width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
+  color: var(--muted);
 }
 .glossary-table {
   flex: 1;

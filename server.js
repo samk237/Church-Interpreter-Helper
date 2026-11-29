@@ -94,7 +94,9 @@ app.get("/manifest.webmanifest", (req, res) => {
 // Only expose what the browser needs (NOT the project root).
 app.use(express.static(path.join(__dirname, "public")));
 app.use("/lib", express.static(path.join(__dirname, "lib")));
+// Only these two files from data/ are served (data/my-data.json is your private data).
 app.get("/data/word-lists.js", (_req, res) => res.sendFile(path.join(DATA_DIR, "word-lists.js")));
+app.get("/data/topics.js", (_req, res) => res.sendFile(path.join(DATA_DIR, "topics.js")));
 
 app.get("/api/health", async (_req, res) => {
   const providers = await activeProviders();

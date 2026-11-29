@@ -17,7 +17,7 @@ Nothing needs to run on a schedule, and nothing needs to be stopped. The website
 
 | Run in this folder | When |
 |---|---|
-| **`npm run web:deploy`** | After **any change to the code**, including hand edits to the built-in word lists in `data/word-lists.js`. Words added through the app don't need it. |
+| **`npm run web:deploy`** | After **any change to the code**, including hand edits to the built-in word lists in `data/word-lists.js` or the flashcard topics in `data/topics.js`. Words added through the app don't need it. |
 | `npm run sync` | Rarely. Mac mode merges with the website automatically while it runs. Use this to merge without starting the app, or `npm run sync -- --dry-run` to preview. |
 | `npm run web:setup` | To change the website password, or to swap in a new Gemini or ESV key. It publishes the site too. |
 | `npm start` / `npm run phone` | Runs Mac mode (see below). |
@@ -79,7 +79,7 @@ One-time setup:
    - offer to merge this Mac's saved data with the website (`npm run sync`)
 3. On your phone, open **https://interpreter-helper.pages.dev** (not the longer address with a code in front), sign in once, then Share → **Add to Home Screen**.
 
-After any code change (including hand edits to `data/word-lists.js`), publish again with **`npm run web:deploy`**. See [What to run, and when](#what-to-run-and-when). To test the website locally: `npm run web:dev` (needs a `.dev.vars` file with `APP_PASSWORD=…`).
+After any code change (including hand edits to `data/word-lists.js` or `data/topics.js`), publish again with **`npm run web:deploy`**. See [What to run, and when](#what-to-run-and-when). To test the website locally: `npm run web:dev` (needs a `.dev.vars` file with `APP_PASSWORD=…`).
 
 Everything sits behind your password, including the page, your lists, and the APIs. Wrong passwords are rate-limited.
 
@@ -118,7 +118,12 @@ All 66 books are supported, with English and Korean names and abbreviations. Ver
 NIV, 개역개정, and BibleGateway text are copyrighted, and there is no free API that permits bundling them, so they are not included. Rebuild the bundled files with `npm run build:bibles -- <download-dir>` (see `scripts/build-bibles.mjs`).
 
 ### Flashcards tab
-Decks: ★ Starred · Needs review · All words · each word list · My added words · each scripture list · decks saved from a sermon scan.
+Decks, grouped in the Deck menu:
+- **Practice:** ★ Starred, Needs review (words you missed before), and All words.
+- **Topics:** every word sorted by subject. The topics are God, Jesus & the Holy Spirit · Salvation & grace · Sin & spiritual warfare · Christian life & character · Worship, prayer & offerings · Sacraments, feasts & ceremonies · The Bible & preaching · Bible phrases (with verses) · Church offices & organization · Missions, evangelism & ministry · Death, heaven & the end times · Theology, doctrine & church history · Other religions, shamanism & the occult · Darakbang terms · Emotions, personality & family · Health, illness & mental health · Society, work & news · Everyday words · Korean idioms, sayings & jokes. Words you add in the app appear in **Not sorted yet** until they're placed in a topic.
+- **Scripture** lists, **Saved decks** from a sermon scan, and the **Original word lists** (Word List #1, #2, …) plus My added words.
+
+Each card shows its topic at the top. To move a word to another topic, edit [`data/topics.js`](data/topics.js), then run `npm run web:deploy`.
 Direction: KO→EN, EN→KO, or mixed. Spaced repetition uses Leitner boxes: **Space** flips the card, and **1 / 2 / 3** grade it Again / Good / Easy. Missed cards come back within the same round. Scripture cards show the full passage on the back. Progress is saved with your data, so it carries over between your phone and PC.
 
 ### Glossary tab
@@ -135,6 +140,7 @@ Search Korean, English, notes, or 초성. Filter by list or ★. Add your own wo
   ]},
   ```
   `alt` holds other spellings to accept, `note` holds nuance shown in yellow, and `star` adds the word to the Starred deck.
+  Then add each new word to a topic in [`data/topics.js`](data/topics.js), so it shows up in that topic's flashcard deck.
 
 ## AI for words not in your lists (fallback only)
 
@@ -179,6 +185,7 @@ lib/reference.js           scripture reference parser (EN + KO)
 lib/scripture-service.js   passage assembly + ESV alignment (browser); lib/verse-counts.js
 lib/mt-prompt.js           AI prompts
 data/word-lists.js         YOUR word lists (incl. Darakbang terms) + scripture lists
+data/topics.js             which words go in which flashcard topic deck
 data/my-data.json          your data on the Mac (not committed — the repo is public)
 public/                    the app (index.html, styles.css, js/ — js/sync.js keeps devices in step, icons/, bible/…)
 scripts/                   build-bibles, build-web, web-setup, sync (npm run sync)

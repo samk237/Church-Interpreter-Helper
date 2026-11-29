@@ -1,4 +1,4 @@
-import { fetchScripture, getGlossary, scriptureLists, wordLists } from "./state.js";
+import { fetchScripture, getGlossary, scriptureLists, topicEntries, topicIdsOf, topics, topicTitle, wordLists } from "./state.js";
 import { getAll, getItem, onDataChange, setItem } from "./sync.js";
 import { h, renderEntry, renderPassages } from "./dom.js";
 
@@ -59,19 +59,38 @@ export function refreshStudy() {
 // ---------------------------------------------------------------------------
 function populateDecks() {
   const g = getGlossary();
+  const studyable = g.entries.filter((e) => !e.ai);
+  const unsorted = studyable.filter((e) => !topicIdsOf(e).length).length;
   const saved = savedDecks();
-  const options = [
-    ["star", `★ Starred (${g.entries.filter((e) => e.star).length})`],
-    ["review", "Needs review (missed before)"],
-    ["all", `All words (${g.entries.filter((e) => !e.ai).length})`],
-    ...wordLists.map((l) => [`list:${l.id}`, `${l.title} (${l.entries.length})`]),
-    ["list:custom", `My added words (${g.entries.filter((e) => e.custom).length})`],
-    ...scriptureLists.map((l) => [`scripture:${l.id}`, `📖 ${l.title} (${l.passages.length})`]),
-    ...saved.map((d) => [`deck:${d.id}`, `🗂 ${d.title} (${d.words.length})`]),
+  const groups = [
+    [
+      "Practice",
+      [
+        ["star", `★ Starred (${studyable.filter((e) => e.star).length})`],
+        ["review", "Needs review (missed before)"],
+        ["all", `All words (${studyable.length})`],
+      ],
+    ],
+    [
+      "Topics",
+      [
+        ...topics.map((t) => [`topic:${t.id}`, `${t.title} (${topicEntries(t.id).length})`]),
+        ...(unsorted ? [["topic:unsorted", `Not sorted yet (${unsorted})`]] : []),
+      ],
+    ],
+    ["Scripture", scriptureLists.map((l) => [`scripture:${l.id}`, `📖 ${l.title} (${l.passages.length})`])],
+    ["Saved decks", saved.map((d) => [`deck:${d.id}`, `🗂 ${d.title} (${d.words.length})`])],
+    [
+      "Original word lists",
+      [...wordLists.map((l) => [`list:${l.id}`, `${l.title} (${l.entries.length})`]), ["list:custom", `My added words (${g.entries.filter((e) => e.custom).length})`]],
+    ],
   ];
   deckSelect.innerHTML = "";
-  options.forEach(([value, label]) => deckSelect.append(h("option", { value }, label)));
-  deckSelect.value = options.some(([v]) => v === prefs.deck) ? prefs.deck : "star";
+  for (const [label, options] of groups) {
+    if (options.length) deckSelect.append(h("optgroup", { label }, ...options.map(([value, text]) => h("option", { value }, text))));
+  }
+  const values = groups.flatMap(([, options]) => options.map(([v]) => v));
+  deckSelect.value = values.includes(prefs.deck) ? prefs.deck : "star";
 }
 
 function deckCards(deckId) {
@@ -84,6 +103,10 @@ function deckCards(deckId) {
     const words = entries.filter((e) => progress[`w:${e.id}`]?.wrong > 0 && (progress[`w:${e.id}`]?.box ?? 0) < MASTERED_BOX).map(word);
     const verses = allScriptureCards().filter((c) => progress[c.id]?.wrong > 0 && (progress[c.id]?.box ?? 0) < MASTERED_BOX);
     return [...words, ...verses];
+  }
+  if (deckId === "topic:unsorted") return entries.filter((e) => !topicIdsOf(e).length).map(word);
+  if (deckId.startsWith("topic:")) {
+    return topicEntries(deckId.slice(6)).map(word);
   }
   if (deckId.startsWith("list:")) {
     const id = deckId.slice(5);
@@ -98,6 +121,13 @@ function deckCards(deckId) {
     return (d?.words ?? []).map((ko) => g.get(ko)).filter((e) => e && !e.ai).map(word);
   }
   return [];
+}
+
+/** Shown above a word: its topics, or the lists it came from if it isn't sorted into a topic yet. */
+function cardTag(e) {
+  const ids = topicIdsOf(e);
+  if (ids.length) return ids.map(topicTitle).join(" · ");
+  return e.lists.map((l) => getGlossary().listTitles.get(l) ?? l).join(" · ");
 }
 
 const scriptureCard = ([ref, note, opts]) => ({ id: `s:${ref}`, type: "scripture", ref, note, star: opts?.star });
@@ -192,7 +222,7 @@ function renderCard() {
     const enText = e.senses.map((s) => s.en).join(" · ");
     const front = dir === "ko-en" ? e.ko : enText;
     el.append(
-      h("div", { class: "card-tag" }, [...e.lists].map((l) => getGlossary().listTitles.get(l) ?? l).join(" · "), e.star ? "  ★" : ""),
+      h("div", { class: "card-tag" }, cardTag(e), e.star ? "  ★" : ""),
       h("div", { class: `front${front.length > 24 ? " long" : ""}` }, front)
     );
     if (flipped) {
