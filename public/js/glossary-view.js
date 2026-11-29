@@ -25,13 +25,22 @@ export function initGlossaryView() {
   });
   topics.forEach((t) => $("addWordTopic").append(h("option", { value: t.id }, t.title)));
 
+  // A new search or filter starts at the top of the results.
+  const showFromTop = () => {
+    renderGlossary();
+    $("view-glossary").scrollTop = 0;
+  };
+  // A thin rule under the search bar once the list scrolls beneath it.
+  const view = $("view-glossary");
+  const controls = view.querySelector(".glossary-controls");
+  view.addEventListener("scroll", () => controls.classList.toggle("stuck", view.scrollTop > 4), { passive: true });
   let t;
   $("glossarySearch").addEventListener("input", () => {
     clearTimeout(t);
-    t = setTimeout(renderGlossary, 80);
+    t = setTimeout(showFromTop, 80);
   });
-  filter.addEventListener("change", renderGlossary);
-  $("glossaryStarred").addEventListener("change", renderGlossary);
+  filter.addEventListener("change", showFromTop);
+  $("glossaryStarred").addEventListener("change", showFromTop);
 
   $("addWordForm").addEventListener("submit", async (e) => {
     e.preventDefault();

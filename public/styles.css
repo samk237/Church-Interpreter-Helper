@@ -861,58 +861,71 @@ input[type="checkbox"] {
 }
 
 /* ---------- flashcards ---------- */
-.study-controls,
-.glossary-controls,
-.glossary-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 18px;
-  align-items: center;
-  padding: 14px 20px;
-  max-width: var(--page);
+/* One screen, no scrolling: a compact toolbar, the card filling the space, the grade buttons at the bottom. */
+.study-controls {
+  display: grid;
+  gap: 8px;
   width: 100%;
+  max-width: var(--page);
   margin: 0 auto;
+  padding: 14px 20px 0;
+}
+.study-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.deck-picker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.deck-label {
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 /* Long deck names must not push the page wider than a phone screen. */
-.study-controls .field-inline {
+.deck-picker select,
+#directionSelect {
   min-width: 0;
-  max-width: 100%;
-}
-.study-controls select {
-  min-width: 0;
-  max-width: 100%;
   text-overflow: ellipsis;
 }
-.study-controls {
-  align-items: flex-start;
+.deck-picker select {
+  flex: 1 1 auto;
+  width: 100%;
 }
-.study-controls > .field-inline,
-.study-controls > button {
-  min-height: 42px;
+#directionSelect {
+  flex: none; /* the deck menu gives up space first */
+  max-width: 46%;
 }
-.deck-field {
+.shuffle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: none;
+  min-height: 42px !important;
+}
+.shuffle-btn svg {
+  width: 17px;
+  height: 17px;
+}
+.study-meta {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  max-width: 100%;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  min-height: 26px;
 }
 .deck-tools {
   display: flex;
-  justify-content: flex-end;
   gap: 16px;
-}
-.study-progress {
-  max-width: var(--page);
-  width: 100%;
-  margin: 0 auto;
-  padding: 0 20px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
+  margin-left: auto;
 }
 .progress-track {
-  flex: 1;
   height: 2px;
   background: var(--border);
   overflow: hidden;
@@ -930,81 +943,171 @@ input[type="checkbox"] {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 20px;
-  overflow-y: auto;
+  padding: 16px 20px;
+  overflow: hidden; /* the card's edge grows a little while it turns; no scrollbar flash */
 }
+/* Very short screens (a phone on its side): let the card area scroll instead. */
+@media (max-height: 520px) {
+  .card-stage {
+    overflow-y: auto;
+  }
+}
+
+/* The card: two faces back to back. Tap to turn it over, tap again to turn it back. */
 .flashcard {
+  position: relative;
+  flex: 1 1 auto;
   width: min(620px, 100%);
-  min-height: 300px;
-  border: 1px solid var(--border);
+  min-height: 220px;
+  max-height: 460px;
+  perspective: 2000px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation; /* fast taps flip instead of zooming */
   border-radius: var(--radius);
-  background: var(--surface);
-  padding: 36px 28px;
+}
+.flashcard:focus-visible {
+  outline-offset: 4px;
+}
+.card-inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.4s ease-in-out;
+}
+.flashcard.flipped .card-inner {
+  transform: rotateY(180deg);
+}
+.card-face {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  padding: 22px 26px 14px;
   text-align: center;
-  cursor: pointer;
-  user-select: none;
-  transition: border-color 0.15s;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  /* Swap which face is showing exactly halfway through the turn (also hides the other face from taps and screen readers). */
+  transition: visibility 0s linear 0.2s, border-color 0.15s;
 }
-.flashcard:hover {
+.card-back {
+  transform: rotateY(180deg);
+  visibility: hidden;
+}
+.flashcard.flipped .card-front {
+  visibility: hidden;
+}
+.flashcard.flipped .card-back {
+  visibility: visible;
+}
+.flashcard:hover .card-face {
   border-color: var(--border-strong);
 }
-.flashcard .card-tag {
+.card-tag {
+  flex: none;
+  max-width: 100%;
   font-family: var(--font-serif);
   font-style: italic;
-  font-size: 1rem;
+  font-size: 0.98rem;
+  line-height: 1.35;
   color: var(--accent);
-  margin-bottom: 18px;
-}
-.flashcard .card-tag .star,
-.flashcard .card-tag {
   overflow-wrap: anywhere;
 }
-.flashcard .front {
+.face-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.face-body {
+  margin: auto 0; /* centred when short, starts at the top when it has to scroll */
+  padding: 14px 0;
+}
+.big {
   font-family: var(--font-serif);
   font-size: 2.7rem;
   font-weight: 400;
   line-height: 1.2;
   letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
 }
-.flashcard .front.long {
-  font-size: 1.6rem;
+.big.long {
+  font-size: 1.75rem;
   line-height: 1.3;
 }
-.flashcard .back {
-  margin-top: 22px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border);
-  width: 100%;
-  font-size: 1.25rem;
+.big.longer {
+  font-size: 1.35rem;
+  line-height: 1.4;
 }
-.flashcard .back .note {
+.card-senses > div + div {
+  margin-top: 0.35em;
+}
+.card-alt {
+  margin-top: 10px;
+  color: var(--muted);
   font-size: 0.95rem;
 }
-.flashcard .back .verses {
+.card-note {
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  line-height: 1.35;
+}
+.card-face .note {
+  margin-top: 14px;
+  font-size: 0.95rem;
+}
+.card-loading {
+  margin-top: 14px;
+}
+.card-face .passages {
+  margin-top: 16px;
   text-align: left;
   font-size: 0.95rem;
-  margin-top: 12px;
-  max-height: 260px;
-  overflow-y: auto;
 }
-.flashcard .hint {
-  margin-top: 22px;
+.card-face .hint {
+  flex: none;
+  padding-top: 6px;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-inner,
+  .card-face {
+    transition: none;
+  }
+}
+
+.study-footer {
+  width: 100%;
+  max-width: var(--page);
+  margin: 0 auto;
+  padding: 0 20px max(14px, env(safe-area-inset-bottom));
 }
 .grade-row {
   display: flex;
   gap: 10px;
-  margin-top: 16px;
   width: min(620px, 100%);
+  margin: 0 auto;
 }
 .grade-row button {
   flex: 1;
-  min-height: 50px;
+  min-height: 52px;
+  touch-action: manipulation;
+}
+.grade-row .key {
+  margin-right: 8px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
 }
 .grade-again {
   color: var(--danger) !important;
@@ -1012,7 +1115,21 @@ input[type="checkbox"] {
 .grade-easy {
   color: var(--good) !important;
 }
+.key-hint {
+  margin: 10px 0 0;
+}
+.grade-row[hidden] + .key-hint {
+  display: none;
+}
+/* Touch screens have no keyboard shortcuts to show. */
+@media (hover: none) {
+  .key-hint,
+  .grade-row .key {
+    display: none;
+  }
+}
 .round-summary {
+  margin: auto 0;
   text-align: center;
 }
 .round-summary h2 {
@@ -1024,15 +1141,101 @@ input[type="checkbox"] {
 }
 
 /* ---------- glossary ---------- */
+/* The whole tab scrolls as one page; the search bar stays at the top. */
+#view-glossary {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#view-glossary > * {
+  flex: none;
+}
+.glossary-controls,
+.glossary-tools {
+  width: 100%;
+  max-width: var(--page);
+  margin: 0 auto;
+  padding-left: 20px;
+  padding-right: 20px;
+}
+.glossary-controls {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 14px;
+  padding-bottom: 10px;
+  background: var(--bg);
+  box-shadow: 0 1px 0 transparent;
+  transition: box-shadow 0.15s;
+}
+.glossary-controls.stuck {
+  box-shadow: 0 1px 0 var(--border);
+}
 .glossary-controls input[type="search"] {
-  flex: 1 1 280px;
+  flex: 1 1 300px;
   min-width: 0;
 }
-.glossary-controls select {
-  flex: 0 1 250px;
+.glossary-filters {
+  display: flex;
+  gap: 10px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.glossary-filters select {
+  flex: 1 1 250px;
   min-width: 0;
   max-width: 100%;
   text-overflow: ellipsis;
+}
+.star-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-height: 42px;
+  padding: 0 13px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.star-toggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.star-toggle:hover {
+  border-color: var(--muted);
+  color: var(--text);
+}
+.star-toggle:has(input:checked) {
+  color: var(--star);
+  border-color: currentColor;
+  background: var(--accent-soft);
+}
+.star-toggle:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.glossary-tools {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  padding-bottom: 4px;
+}
+.glossary-actions {
+  display: flex;
+  gap: 16px;
 }
 .add-word {
   max-width: calc(var(--page) - 40px);
@@ -1046,6 +1249,7 @@ input[type="checkbox"] {
   font-weight: 500;
   color: var(--accent);
   width: fit-content;
+  min-height: 28px;
 }
 .add-word-form {
   display: flex;
@@ -1057,10 +1261,6 @@ input[type="checkbox"] {
 .add-word-form select {
   flex: 1 1 160px;
   min-width: 0;
-}
-.glossary-actions {
-  padding-top: 6px;
-  padding-bottom: 10px;
 }
 .g-topic {
   margin-top: 6px;
@@ -1074,13 +1274,10 @@ input[type="checkbox"] {
   background: transparent;
 }
 .glossary-table {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
   max-width: var(--page);
   width: 100%;
   margin: 0 auto;
-  padding: 0 20px 28px;
+  padding: 0 20px max(28px, env(safe-area-inset-bottom));
 }
 .g-row {
   display: grid;
@@ -1089,6 +1286,10 @@ input[type="checkbox"] {
   padding: 12px 0;
   border-top: 1px solid var(--border);
   align-items: baseline;
+}
+.g-row > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .g-row.ai {
   box-shadow: inset 2px 0 0 var(--ai);
@@ -1346,59 +1547,83 @@ input[type="checkbox"] {
   .verses.lang-en .verse,
   .verses.lang-ko .verse {
     grid-template-columns: 1.9em 1fr;
+    column-gap: 10px;
   }
   .verse .ko {
     grid-column: 2;
   }
-  .study-controls,
+  /* flashcards: deck menu, direction and shuffle on one line */
+  .study-controls {
+    padding: 10px 14px 0;
+    gap: 6px;
+  }
+  .study-row {
+    gap: 8px;
+  }
+  .deck-label,
+  .shuffle-btn span {
+    display: none;
+  }
+  .shuffle-btn {
+    width: 42px;
+    padding: 0 !important;
+  }
+  .card-stage {
+    padding: 12px 14px;
+  }
+  .card-face {
+    padding: 18px 16px 12px;
+  }
+  .big {
+    font-size: 2.35rem;
+  }
+  .big.long {
+    font-size: 1.55rem;
+  }
+  .big.longer {
+    font-size: 1.22rem;
+  }
+  .card-note {
+    font-size: 1.2rem;
+  }
+  .study-footer {
+    padding: 0 14px max(12px, env(safe-area-inset-bottom));
+  }
+  .grade-row {
+    gap: 8px;
+  }
+
+  /* glossary: search on one line, list filter + ★ on the next */
   .glossary-controls,
-  .glossary-actions {
+  .glossary-tools {
     padding-left: 14px;
     padding-right: 14px;
   }
-  .study-progress {
-    padding: 0 14px;
+  .glossary-controls {
+    padding-top: 10px;
+    gap: 8px;
+  }
+  .glossary-filters {
+    flex: 1 1 100%;
+    gap: 8px;
   }
   .glossary-table {
-    padding: 0 14px 24px;
+    padding: 0 14px max(24px, env(safe-area-inset-bottom));
   }
   .add-word {
     width: calc(100% - 28px);
   }
   .g-row {
     grid-template-columns: 1fr auto;
+    padding: 11px 0;
   }
   .g-row .g-en {
     grid-column: 1 / -1;
     grid-row: 2;
   }
-  .card-stage {
-    padding: 14px;
-  }
-  .flashcard {
-    min-height: 260px;
-    padding: 28px 18px;
-  }
-  .flashcard .front {
-    font-size: 2.2rem;
-  }
-  .flashcard .front.long {
-    font-size: 1.4rem;
-  }
-  .deck-field {
+  .review-edit input,
+  .review-edit button {
     flex: 1 1 100%;
-  }
-  .study-controls .field-inline {
-    flex: 1 1 auto;
-  }
-  .study-controls select {
-    flex: 1 1 auto;
-  }
-  .study-controls {
-    gap: 8px 12px;
-  }
-  .direction-field > span:first-child {
-    display: none; /* "Korean → English" says it all on a small screen */
   }
   .modal-card {
     padding: 20px 18px;
@@ -1422,6 +1647,10 @@ input[type="checkbox"] {
   .icon-btn {
     width: 32px;
   }
+  /* Theme is also in settings; this keeps the tabs (and the AI-review badge) on one line. */
+  #themeBtn {
+    display: none;
+  }
 }
 
 /* ---------- print (glossary cheat sheet) ---------- */
@@ -1439,7 +1668,7 @@ input[type="checkbox"] {
   .topbar,
   .settings-panel,
   .glossary-controls,
-  .glossary-actions,
+  .glossary-tools,
   .add-word,
   #view-interpret,
   #view-study,
@@ -1450,6 +1679,7 @@ input[type="checkbox"] {
   }
   #view-glossary {
     display: block !important;
+    overflow: visible;
   }
   .glossary-table {
     overflow: visible;

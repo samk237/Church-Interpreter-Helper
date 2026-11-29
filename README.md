@@ -126,10 +126,10 @@ Decks, grouped in the Deck menu:
 Each card shows its topic at the top. To move a built-in word to another topic, edit [`data/topics.js`](data/topics.js), then run `npm run web:deploy`.
 
 **Your own topics:** tap **＋ New topic** under the Deck menu. Name it, search for words (Korean or English) and tap to add them. It appears under **My topics** at the top of the Deck menu, on every device. Choose it and tap **Edit topic** to rename it, change its words, or delete it. Deleting a topic never deletes the words.
-Direction: KO→EN, EN→KO, or mixed. Spaced repetition uses Leitner boxes: **Space** flips the card, and **1 / 2 / 3** grade it Again / Good / Easy. Missed cards come back within the same round. Scripture cards show the full passage on the back. Progress is saved with your data, so it carries over between your phone and PC.
+Direction: KO→EN, EN→KO, or mixed. **Tap the card (or press Space) to flip it, and tap again to flip it back**, as often as you like. Then grade it with the buttons at the bottom (or **1 / 2 / 3**): Again / Good / Easy. You can grade without flipping if you already know it. Spaced repetition uses Leitner boxes, and missed cards come back within the same round. Scripture cards show the full passage on the back. Progress is saved with your data, so it carries over between your phone and PC. On a phone, everything fits on one screen with no scrolling.
 
 ### Glossary tab
-Search Korean, English, notes, or 초성. Filter by list or ★. Add your own words here. You can also **Download CSV** (it imports into Anki) or **Print cheat sheet**, which prints a two-column layout.
+Search Korean, English, notes, or 초성 (the search bar stays at the top while you scroll). Filter by topic or list, or tap **★ only**. Add your own words here. You can also **Download CSV** (it imports into Anki) or **Print**, which prints a two-column cheat sheet.
 
 ## Adding words
 

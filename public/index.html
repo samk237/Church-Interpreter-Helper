@@ -110,41 +110,58 @@
     <!-- ================= FLASHCARDS ================= -->
     <section id="view-study" class="view">
       <div class="study-controls">
-        <div class="deck-field">
-          <label class="field-inline">
-            <span>Deck</span>
+        <div class="study-row">
+          <label class="deck-picker">
+            <span class="deck-label">Deck</span>
             <select id="deckSelect"></select>
           </label>
-          <div class="deck-tools">
-            <button id="editTopicBtn" class="text-btn" type="button" hidden>Edit topic</button>
-            <button id="newTopicBtn" class="text-btn" type="button">＋ New topic</button>
-          </div>
-        </div>
-        <label class="field-inline direction-field">
-          <span>Direction</span>
-          <select id="directionSelect">
+          <select id="directionSelect" aria-label="Which side shows first">
             <option value="ko-en">Korean → English</option>
             <option value="en-ko">English → Korean</option>
             <option value="mixed">Mixed</option>
           </select>
-        </label>
-        <button id="restartDeckBtn" class="ghost-btn small">Shuffle &amp; restart</button>
-      </div>
-      <div class="study-progress">
+          <button id="restartDeckBtn" class="ghost-btn small shuffle-btn" type="button" title="Shuffle &amp; restart" aria-label="Shuffle and restart">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+            </svg>
+            <span>Shuffle</span>
+          </button>
+        </div>
+        <div class="study-meta">
+          <span id="progressText" class="muted small"></span>
+          <span class="deck-tools">
+            <button id="editTopicBtn" class="text-btn" type="button" hidden>Edit topic</button>
+            <button id="newTopicBtn" class="text-btn" type="button">＋ New topic</button>
+          </span>
+        </div>
         <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
-        <span id="progressText" class="muted small"></span>
       </div>
       <div id="cardStage" class="card-stage"></div>
-      <p class="muted small center">Space / click = flip · 1 = Again · 2 = Good · 3 = Easy</p>
+      <div class="study-footer">
+        <div id="gradeRow" class="grade-row" hidden>
+          <button type="button" class="ghost-btn grade-again" data-grade="1"><span class="key">1</span>Again</button>
+          <button type="button" class="ghost-btn grade-good" data-grade="2"><span class="key">2</span>Good</button>
+          <button type="button" class="ghost-btn grade-easy" data-grade="3"><span class="key">3</span>Easy</button>
+        </div>
+        <p class="muted small center key-hint">Space flips the card · 1 Again · 2 Good · 3 Easy</p>
+      </div>
     </section>
 
     <!-- ================= GLOSSARY ================= -->
     <section id="view-glossary" class="view">
       <div class="glossary-controls">
-        <input id="glossarySearch" type="search" placeholder="Search Korean, English, notes, or 초성 (ㅈㅂㄱㄷ)…" />
-        <select id="glossaryListFilter"></select>
-        <label class="field-inline"><input type="checkbox" id="glossaryStarred" /> <span>★ only</span></label>
+        <input id="glossarySearch" type="search" placeholder="Search Korean, English, or 초성 (ㅈㅂㄱㄷ)" />
+        <div class="glossary-filters">
+          <select id="glossaryListFilter" aria-label="Show"></select>
+          <label class="star-toggle" title="Starred words only"><input type="checkbox" id="glossaryStarred" /><span>★ only</span></label>
+        </div>
+      </div>
+      <div class="glossary-tools">
         <span id="glossaryCount" class="muted small"></span>
+        <span class="glossary-actions">
+          <button id="downloadCsvBtn" class="text-btn" type="button" title="For Anki or a spreadsheet">Download CSV</button>
+          <button id="printGlossaryBtn" class="text-btn" type="button" title="Print a cheat sheet">Print</button>
+        </span>
       </div>
       <details class="add-word" id="addWordBox">
         <summary>＋ Add a word</summary>
@@ -157,10 +174,6 @@
         </form>
         <p class="muted small">Saved with the rest of your data (shared by your devices) — becomes a deterministic match immediately.</p>
       </details>
-      <div class="glossary-actions">
-        <button id="downloadCsvBtn" class="ghost-btn small">Download CSV (Anki / print)</button>
-        <button id="printGlossaryBtn" class="ghost-btn small">Print cheat sheet</button>
-      </div>
       <div id="glossaryTable" class="glossary-table"></div>
     </section>
 

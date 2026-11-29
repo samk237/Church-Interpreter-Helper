@@ -1,7 +1,7 @@
 import { fetchScripture, getGlossary, myTopics, scriptureLists, topicEntries, topicIdsOf, topics, topicTitle, wordLists } from "./state.js";
 import { openTopicEditor } from "./topic-editor.js";
 import { getAll, getItem, onDataChange, setItem } from "./sync.js";
-import { h, renderEntry, renderPassages } from "./dom.js";
+import { h, renderPassages } from "./dom.js";
 
 const ROUND_SIZE = 25;
 const MASTERED_BOX = 3;
@@ -10,6 +10,10 @@ const $ = (id) => document.getElementById(id);
 const deckSelect = $("deckSelect");
 const directionSelect = $("directionSelect");
 const stage = $("cardStage");
+const gradeRow = $("gradeRow");
+// Phones get shorter labels so the deck menu, direction and shuffle fit on one line.
+const narrow = matchMedia("(max-width: 640px)");
+const DIRECTION_LABELS = { "ko-en": ["Korean → English", "KO → EN"], "en-ko": ["English → Korean", "EN → KO"], mixed: ["Mixed", "Mixed"] };
 
 // Progress, saved decks and these choices are synced across devices (see sync.js).
 let progress = getAll("progress");
@@ -44,6 +48,18 @@ export function initStudy() {
     startRound();
   });
   $("restartDeckBtn").addEventListener("click", () => startRound());
+  for (const btn of gradeRow.querySelectorAll("[data-grade]")) {
+    btn.addEventListener("click", () => {
+      btn.blur(); // so Space flips the next card instead of pressing this button again
+      grade(Number(btn.dataset.grade));
+    });
+  }
+  const labelDirections = () => {
+    for (const o of directionSelect.options) o.textContent = DIRECTION_LABELS[o.value][narrow.matches ? 1 : 0];
+    if (round) renderProgress();
+  };
+  narrow.addEventListener?.("change", labelDirections);
+  labelDirections();
   document.addEventListener("decks-changed", populateDecks);
   document.addEventListener("keydown", onKey);
   // Another device studied or saved a deck: refresh counts and the deck list (the current card stays put).
@@ -180,14 +196,22 @@ function next() {
   renderCard();
 }
 
+/** Turn the card over — and back again, as often as you like. */
 function flip() {
-  if (!current || current.flipped) return;
-  current.flipped = true;
-  renderCard();
+  const el = stage.querySelector(".flashcard");
+  if (!current || !el) return;
+  current.flipped = !current.flipped;
+  el.classList.toggle("flipped", current.flipped);
+  el.setAttribute("aria-label", current.flipped ? "Answer side. Tap to see the question." : "Question side. Tap to see the answer.");
+  if (current.flipped && current.onFirstFlip) {
+    current.onFirstFlip();
+    current.onFirstFlip = null;
+  }
 }
 
+/** You can grade a card without turning it over, if you already know it. */
 function grade(level) {
-  if (!current?.flipped) return;
+  if (!current) return;
   const { card } = current;
   const p = progress[card.id] ?? { box: 0, seen: 0, right: 0, wrong: 0 };
   p.seen += 1;
@@ -209,10 +233,11 @@ function grade(level) {
 }
 
 function onKey(e) {
-  if (!active || e.target.closest("input, textarea, select")) return;
-  if (e.key === " " || e.key === "Enter") {
+  if (!active || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
+  if (e.target.closest?.("input, textarea, select, button, a, [contenteditable]")) return;
+  if ([" ", "Enter", "ArrowUp", "ArrowDown"].includes(e.key)) {
     e.preventDefault();
-    current?.flipped ? null : flip();
+    flip();
   } else if (["1", "2", "3"].includes(e.key)) {
     grade(Number(e.key));
   }
@@ -224,65 +249,72 @@ function renderProgress() {
   const pct = round?.total ? (done / round.total) * 100 : 0;
   $("progressFill").style.width = `${pct}%`;
   const mastered = round ? round.pool.filter((c) => (progress[c.id]?.box ?? 0) >= MASTERED_BOX).length : 0;
-  $("progressText").textContent = round
-    ? `${done}/${round.total} this round · ${mastered}/${round.poolSize} mastered in deck`
-    : "";
+  $("progressText").textContent = !round
+    ? ""
+    : narrow.matches
+      ? `${done}/${round.total} · ${mastered} mastered`
+      : `${done}/${round.total} this round · ${mastered}/${round.poolSize} mastered in deck`;
+}
+
+// Longer text gets a smaller size so it fits on the card without scrolling.
+const sizeClass = (text) => (text.length > 48 ? "big longer" : text.length > 18 ? "big long" : "big");
+
+/** One side of a card: its topic on top, the word or answer in the middle (scrolls if it's long), a hint below. */
+function face(side, tag, body, hint) {
+  return h(
+    "div",
+    { class: `card-face card-${side}` },
+    h("div", { class: "card-tag" }, tag),
+    h("div", { class: "face-scroll" }, h("div", { class: "face-body" }, body)),
+    h("div", { class: "hint" }, hint)
+  );
 }
 
 function renderCard() {
   renderProgress();
-  stage.innerHTML = "";
-  const { card, dir, flipped } = current;
-  const el = h("div", { class: "flashcard", onclick: flip });
-
+  gradeRow.hidden = false;
+  const { card, dir } = current;
+  let front;
+  let back;
   if (card.type === "word") {
     const e = card.entry;
-    const enText = e.senses.map((s) => s.en).join(" · ");
-    const front = dir === "ko-en" ? e.ko : enText;
-    el.append(
-      h("div", { class: "card-tag" }, cardTag(e), e.star ? "  ★" : ""),
-      h("div", { class: `front${front.length > 24 ? " long" : ""}` }, front)
-    );
-    if (flipped) {
-      const back = h("div", { class: "back" });
-      if (dir === "ko-en") back.append(renderEntry(e));
-      else back.append(h("div", { class: "entry-ko" }, e.ko), e.alts.length ? h("div", { class: "entry-alt" }, `also: ${e.alts.join(", ")}`) : null, ...e.senses.map((s) => s.note).filter(Boolean).map((n) => h("div", { class: "note" }, "ⓘ ", n)));
-      el.append(back);
-    } else {
-      el.append(h("div", { class: "hint" }, "tap to reveal"));
-    }
+    const tag = [cardTag(e), e.star ? "★" : ""].filter(Boolean).join("  ");
+    const korean = [
+      h("div", { class: sizeClass(e.ko), lang: "ko" }, e.ko),
+      e.alts.length ? h("div", { class: "card-alt", lang: "ko" }, `also: ${e.alts.join(", ")}`) : null,
+    ];
+    const english = h("div", { class: `${sizeClass(e.senses.map((s) => s.en).join(" · "))} card-senses` }, ...e.senses.map((s) => h("div", {}, s.en)));
+    const notes = [...new Set(e.senses.map((s) => s.note).filter(Boolean))].map((n) => h("div", { class: "note" }, "ⓘ ", n));
+    front = face("front", tag, dir === "ko-en" ? korean : english, "Tap to flip");
+    back = face("back", tag, [...(dir === "ko-en" ? [english] : korean), ...notes], "Tap to flip back");
   } else {
-    const front = dir === "ko-en" ? card.ref : card.note;
-    el.append(h("div", { class: "card-tag" }, "Scripture", card.star ? "  ★" : ""), h("div", { class: `front${front.length > 24 ? " long" : ""}` }, front));
-    if (flipped) {
-      const back = h("div", { class: "back" }, h("div", {}, dir === "ko-en" ? card.note : card.ref));
-      const versesBox = h("div", { class: "muted small" }, "Loading passage…");
-      back.append(versesBox);
-      el.append(back);
-      fetchScripture(card.ref)
-        .then((payload) => versesBox.replaceWith(renderPassages(payload, { compact: true })))
-        .catch(() => (versesBox.textContent = "(passage text unavailable — is the server running?)"));
-    } else {
-      el.append(h("div", { class: "hint" }, dir === "ko-en" ? "what is this passage about?" : "which passage?"));
-    }
-  }
-  stage.append(el);
-
-  if (flipped) {
-    stage.append(
-      h(
-        "div",
-        { class: "grade-row" },
-        h("button", { class: "ghost-btn grade-again", onclick: () => grade(1) }, "1 · Again"),
-        h("button", { class: "ghost-btn grade-good", onclick: () => grade(2) }, "2 · Good"),
-        h("button", { class: "ghost-btn grade-easy", onclick: () => grade(3) }, "3 · Easy")
-      )
+    const tag = card.star ? "Scripture  ★" : "Scripture";
+    const note = card.note ?? "";
+    const verses = h("div", { class: "muted small card-loading" }, "Loading passage…");
+    front = face(
+      "front",
+      tag,
+      h("div", { class: sizeClass(dir === "ko-en" ? card.ref : note) }, dir === "ko-en" ? card.ref : note),
+      dir === "ko-en" ? "What is this passage about? Tap to flip" : "Which passage? Tap to flip"
     );
+    back = face("back", tag, [dir === "ko-en" ? h("div", { class: "card-note" }, note) : h("div", { class: sizeClass(card.ref) }, card.ref), verses], "Tap to flip back");
+    // Load the Bible text the first time the card is turned over.
+    current.onFirstFlip = () =>
+      fetchScripture(card.ref)
+        .then((payload) => verses.replaceWith(renderPassages(payload, { compact: true })))
+        .catch(() => (verses.textContent = "(Couldn't load the passage text. Check your connection.)"));
   }
+  const el = h(
+    "div",
+    { class: "flashcard", role: "button", tabindex: "0", "aria-label": "Question side. Tap to see the answer.", onclick: flip },
+    h("div", { class: "card-inner" }, front, back)
+  );
+  stage.replaceChildren(el);
 }
 
 function renderSummary() {
   renderProgress();
+  gradeRow.hidden = true;
   stage.innerHTML = "";
   if (!round.total) {
     stage.append(h("div", { class: "round-summary muted" }, h("p", {}, "This deck is empty."), h("p", {}, "Star words in data/word-lists.js, add your own words, or pick another deck.")));
