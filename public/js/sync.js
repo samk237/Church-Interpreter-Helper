@@ -147,6 +147,14 @@ async function push() {
   }
 }
 
+/** Send any unsaved changes now. Returns true when nothing is left waiting. */
+export async function flush() {
+  clearTimeout(pushTimer);
+  while (pushing) await new Promise((r) => setTimeout(r, 100));
+  await push();
+  return pending.size === 0 && status.state === "synced";
+}
+
 /** Fetch the server's copy and merge. Returns true if it was reached. */
 export async function pull() {
   let items;

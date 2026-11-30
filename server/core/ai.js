@@ -7,7 +7,7 @@
  *   - Ollama (local, Mac only)            defined in server.js
  * "strong" providers are also asked for Korean "did you mean" suggestions.
  */
-import { buildTermPrompt, buildTranslatePrompt, cleanModelOutput, isShortTerm, parseTermResponse } from "../../lib/mt-prompt.js";
+import { buildTermPrompt, buildTranslatePrompt, cleanModelOutput, extractJson, isShortTerm, parseTermResponse } from "../../lib/mt-prompt.js";
 
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 export const DEFAULT_CLAUDE_MODEL = "claude-opus-5-5";
@@ -178,6 +178,69 @@ export async function translateWithProviders(providers, { text, sourceLang, hint
     }
   }
   const error = new Error(providers.length ? "No AI translation available right now." : "No AI provider is set up.");
+  error.detail = errors.join("; ");
+  throw error;
+}
+
+// ---------------------------------------------------------------------------
+// Flashcard topics for your words (Glossary → Not sorted yet → Ask AI). Only used when you ask.
+// ---------------------------------------------------------------------------
+const TOPIC_ID = /^[a-z0-9-]{1,40}$/;
+
+/** Validate a POST /api/suggest-topics body: { words: [{ko, en}], topics: [{id, title}] }. */
+export function parseTopicRequest(body) {
+  const words = (Array.isArray(body?.words) ? body.words : [])
+    .filter((w) => w && typeof w.ko === "string" && w.ko.trim() && typeof w.en === "string")
+    .slice(0, 40)
+    .map((w) => ({ ko: w.ko.trim().slice(0, 80), en: w.en.trim().slice(0, 160) }));
+  const topics = (Array.isArray(body?.topics) ? body.topics : [])
+    .filter((t) => t && typeof t.id === "string" && TOPIC_ID.test(t.id) && typeof t.title === "string")
+    .slice(0, 60)
+    .map((t) => ({ id: t.id, title: t.title.trim().slice(0, 80) }));
+  if (!words.length || !topics.length) return { error: "`words` and `topics` are required." };
+  return { words, topics };
+}
+
+export function buildTopicPrompt(words, topics) {
+  return [
+    "You sort a Korean church interpreter's vocabulary into flashcard topics.",
+    "Topics (id: title):",
+    ...topics.map((t) => `${t.id}: ${t.title}`),
+    "",
+    "Words (Korean = English):",
+    ...words.map((w) => `${w.ko} = ${w.en}`),
+    "",
+    'Reply with JSON only: {"topics": {"<Korean word exactly as given>": "<the one best topic id, or none>"}}',
+    "Use only the ids listed. Use none when no topic fits well.",
+  ].join("\n");
+}
+
+/** { ko: topicId } for the words the AI could place (ids checked against the list). */
+export function parseTopicResponse(raw, words, topics) {
+  const obj = extractJson(raw);
+  const map = obj?.topics && typeof obj.topics === "object" ? obj.topics : obj;
+  if (!map || typeof map !== "object") return null;
+  const ids = new Set(topics.map((t) => t.id));
+  const out = {};
+  for (const w of words) {
+    const id = String(map[w.ko] ?? "").trim();
+    if (ids.has(id)) out[w.ko] = id;
+  }
+  return out;
+}
+
+export async function suggestTopicsWithProviders(providers, { words, topics }) {
+  const errors = [];
+  for (const p of providers) {
+    try {
+      const parsed = parseTopicResponse(await p.complete(buildTopicPrompt(words, topics), { json: true, maxTokens: 60 + words.length * 30 }), words, topics);
+      if (parsed) return { suggestions: parsed, provider: p.label };
+      errors.push(`${p.id}: unreadable answer`);
+    } catch (error) {
+      errors.push(`${p.id}: ${error.message}`);
+    }
+  }
+  const error = new Error(providers.length ? "No AI answer right now." : "No AI provider is set up.");
   error.detail = errors.join("; ");
   throw error;
 }

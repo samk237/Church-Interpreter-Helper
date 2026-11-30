@@ -9,7 +9,16 @@ import QRCode from "qrcode";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPhoneGate, formatCode, isLoopback, lanAddresses, loadOrCreateCode } from "./server/phone-access.js";
-import { claudeProvider, DEFAULT_CLAUDE_MODEL, DEFAULT_GEMINI_MODEL, geminiProvider, parseTranslateRequest, translateWithProviders } from "./server/core/ai.js";
+import {
+  claudeProvider,
+  DEFAULT_CLAUDE_MODEL,
+  DEFAULT_GEMINI_MODEL,
+  geminiProvider,
+  parseTopicRequest,
+  parseTranslateRequest,
+  suggestTopicsWithProviders,
+  translateWithProviders,
+} from "./server/core/ai.js";
 import { ESV_INFO, esvKeyUsable, fetchEsvTexts, parseEsvRefs } from "./server/core/esv.js";
 import * as dataApi from "./server/core/user-data-api.js";
 import { createFileStore } from "./server/file-store.js";
@@ -47,6 +56,7 @@ const ESV_API_KEY = (process.env.ESV_API_KEY ?? "").trim();
 const ESV_ENABLED = esvKeyUsable(ESV_API_KEY);
 
 const DATA_DIR = path.join(__dirname, "data");
+const PUBLIC_DATA_FILES = ["word-lists.js", "topics.js", "bible-names.js"];
 // Your words, flashcard progress, decks, sessions and settings (never committed; `npm run sync` merges it
 // with the website). Override with DATA_FILE=/path/file.json for tests / isolated runs.
 const DATA_FILE = process.env.DATA_FILE ?? path.join(DATA_DIR, "my-data.json");
@@ -94,9 +104,8 @@ app.get("/manifest.webmanifest", (req, res) => {
 // Only expose what the browser needs (NOT the project root).
 app.use(express.static(path.join(__dirname, "public")));
 app.use("/lib", express.static(path.join(__dirname, "lib")));
-// Only these two files from data/ are served (data/my-data.json is your private data).
-app.get("/data/word-lists.js", (_req, res) => res.sendFile(path.join(DATA_DIR, "word-lists.js")));
-app.get("/data/topics.js", (_req, res) => res.sendFile(path.join(DATA_DIR, "topics.js")));
+// Only these files from data/ are served (data/my-data.json is your private data).
+for (const file of PUBLIC_DATA_FILES) app.get(`/data/${file}`, (_req, res) => res.sendFile(path.join(DATA_DIR, file)));
 
 app.get("/api/health", async (_req, res) => {
   const providers = await activeProviders();
@@ -140,6 +149,17 @@ app.post("/api/translate", async (req, res) => {
   if (request.error) return res.status(400).json({ error: request.error });
   try {
     res.json(await translateWithProviders(await activeProviders(), request));
+  } catch (error) {
+    res.status(502).json({ error: error.message, detail: error.detail });
+  }
+});
+
+// Topic suggestions for your words (only when you tap "Ask AI" in the Glossary).
+app.post("/api/suggest-topics", async (req, res) => {
+  const request = parseTopicRequest(req.body);
+  if (request.error) return res.status(400).json({ error: request.error });
+  try {
+    res.json(await suggestTopicsWithProviders(await activeProviders(), request));
   } catch (error) {
     res.status(502).json({ error: error.message, detail: error.detail });
   }

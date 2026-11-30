@@ -8,6 +8,8 @@
  *   - To move a word, cut it from one topic's list and paste it into another's. Then publish (npm run web:deploy).
  */
 
+import { BIBLE_NAMES } from "./bible-names.js";
+
 export const TOPICS = [
   {
     id: "god",
@@ -77,6 +79,12 @@ export const TOPICS = [
       "배설물", "정사", "작품", "음부의 권세", "이룬다", "로뎀나무", "본질상 진노의 자녀", "생육하고 번성", "견고한 진", "다스리고 정복", "대주재",
       "기묘자라 모사라", "보호자, 동역자, 식주인", "정복하고 다스리다", "매인다, 풀린다",
     ],
+  },
+  {
+    id: "names",
+    title: "Bible people & places",
+    // Every name in data/bible-names.js (edit that file, not this list).
+    words: BIBLE_NAMES.entries.map(([ko]) => ko),
   },
   {
     id: "church",

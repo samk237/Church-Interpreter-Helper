@@ -4,6 +4,7 @@ import { initStudy, refreshStudy, setStudyActive } from "./study.js";
 import { initGlossaryView, renderGlossary } from "./glossary-view.js";
 import { h } from "./dom.js";
 import { onSyncStatus, startSync, syncStatus } from "./sync.js";
+import { initReadyCheck } from "./ready-check.js";
 
 const $ = (id) => document.getElementById(id);
 const VIEWS = ["interpret", "study", "glossary"];
@@ -92,10 +93,22 @@ async function initSettings() {
     saveSettings();
   });
 
+  const wonRate = $("wonRateInput");
+  wonRate.value = settings.wonPerDollar;
+  wonRate.addEventListener("change", () => {
+    const n = Math.round(Number(wonRate.value));
+    if (n >= 100 && n <= 100000) {
+      settings.wonPerDollar = n;
+      saveSettings();
+    }
+    wonRate.value = settings.wonPerDollar;
+  });
+
   // Changed on another device.
   document.addEventListener("settings-changed", () => {
     verseLang.value = settings.verseLang;
     autoMt.checked = settings.autoMt;
+    wonRate.value = settings.wonPerDollar;
     document.querySelectorAll(".verses").forEach((el) => (el.className = `verses lang-${settings.verseLang}`));
   });
 
@@ -206,6 +219,7 @@ onGlossaryChange(() => {
 
 initTheme();
 initSettings();
+initReadyCheck();
 initInterpret();
 initStudy();
 initGlossaryView();

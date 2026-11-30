@@ -125,3 +125,40 @@ describe("ESV text distribution", () => {
     expect(passages[0].verses[0].en).toBeUndefined();
   });
 });
+
+describe("adding verses to a passage you're looking at", async () => {
+  const { extendSegments, passagesQuery } = await import("../lib/scripture-service.js");
+  const look = (q) => lookupPassages(q, { korean, english });
+  const grow = (q, how, i = 0) => {
+    const r = look(q);
+    const segs = extendSegments(r.passages[i], how);
+    return segs ? passagesQuery(r.passages, i, segs) : null;
+  };
+
+  it("adds the next verse, again and again", () => {
+    expect(grow("롬 8:28", "next")).toBe("Romans 8:28-29");
+    expect(grow("Romans 8:28-29", "next")).toBe("Romans 8:28-30");
+    expect(look(grow("Romans 8:28-29", "next")).passages[0].verses).toHaveLength(3);
+  });
+  it("carries on into the next chapter, and stops at the end of the book", () => {
+    expect(grow("Romans 8:39", "next")).toBe("Romans 8:39-9:1");
+    expect(grow("Revelation 22:21", "next")).toBeNull();
+  });
+  it("adds the verse before", () => {
+    expect(grow("John 3:16", "prev")).toBe("John 3:15-16");
+    expect(grow("John 4:1", "prev")).toBe("John 3:36-4:1");
+    expect(grow("Genesis 1:1", "prev")).toBeNull();
+  });
+  it("shows the whole chapter, and knows when it already is", () => {
+    expect(grow("롬 8:28", "chapter")).toBe("Romans 8");
+    expect(grow("Romans 8:39-9:1", "chapter")).toBe("Romans 8-9");
+    expect(grow("Romans 8", "chapter")).toBeNull();
+    expect(grow("Jude 3", "chapter")).toBe("Jude 1-25");
+    expect(look("Jude 1-25").passages[0].verses).toHaveLength(25);
+  });
+  it("only changes the passage you asked about", () => {
+    expect(grow("Rom 8:1-2, 28; Jas 4:7", "next", 1)).toBe("Romans 8:1-2, 28; James 4:7-8");
+    expect(grow("Rom 8:1-2, 28; Jas 4:7", "next", 0)).toBe("Romans 8:1-2, 28-29; James 4:7");
+    expect(grow("Rom 8:1-2, 28; Jas 4:7", "prev", 0)).toBe("Romans 7:25-8:2, 28; James 4:7");
+  });
+});

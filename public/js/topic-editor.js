@@ -5,13 +5,13 @@ import { h } from "./dom.js";
 const $ = (id) => document.getElementById(id);
 const MAX_RESULTS = 30;
 
-/** Opens the topic box. onDone(topicId) after saving, onDone(null) after deleting. */
-export function openTopicEditor(id, onDone = () => {}) {
+/** Opens the topic box. onDone(topicId) after saving, onDone(null) after deleting. A new topic can start with `words`. */
+export function openTopicEditor(id, onDone = () => {}, { words: startWords = [] } = {}) {
   const dialog = $("topicDialog");
   const form = $("topicForm");
   const existing = id ? myTopics().find((t) => t.id === id) : null;
   const g = getGlossary();
-  let words = (existing?.words ?? []).filter((ko) => g.get(ko));
+  let words = (existing?.words ?? startWords).filter((ko) => g.get(ko));
   const has = (e) => words.some((ko) => g.get(ko)?.id === e.id);
 
   const name = h("input", { id: "topicName", maxlength: 60, placeholder: "e.g. Easter sermon, Romans 8", value: existing?.title ?? "", autocomplete: "off" });

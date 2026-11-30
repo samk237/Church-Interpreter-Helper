@@ -1,6 +1,8 @@
 import { WORD_LISTS, SCRIPTURE_LISTS } from "/data/word-lists.js";
+import { BIBLE_NAMES } from "/data/bible-names.js";
 import { TOPICS } from "/data/topics.js";
 import { buildGlossary } from "/lib/glossary.js";
+import { topicSuggester } from "/lib/topic-suggest.js";
 import { lookupScripture } from "./scripture.js";
 import { getAll, getItem, onDataChange, removeItem, setItem } from "./sync.js";
 
@@ -25,6 +27,7 @@ export function save(key, value) {
 export const settings = {
   verseLang: "both",
   autoMt: true,
+  wonPerDollar: 1400, // for 원 → $ (Interpret tab, numbers)
   ...getItem("prefs", "settings"),
 };
 export function saveSettings() {
@@ -37,8 +40,10 @@ onDataChange((changed) => {
 });
 
 // ---------- glossary (word lists + custom words) ----------
+// Your word lists, plus the Bible names & places list (data/bible-names.js).
+const GLOSSARY_LISTS = [...WORD_LISTS, BIBLE_NAMES];
 let customWords = [];
-let glossary = buildGlossary(WORD_LISTS, customWords);
+let glossary = buildGlossary(GLOSSARY_LISTS, customWords);
 const listeners = new Set();
 
 export const wordLists = WORD_LISTS;
@@ -75,6 +80,11 @@ export function deleteMyTopic(id) {
   removeItem("topics", id);
   topicsChanged();
 }
+/** Add a word to a topic you made. */
+export function addToMyTopic(id, ko) {
+  const t = getItem("topics", id);
+  if (t) saveMyTopic({ ...t, words: [...(t.words ?? []), ko] });
+}
 
 let topicIndex = { glossary: null, version: -1, byEntry: new Map(), order: new Map() };
 /** Topic ids a word is in, in menu order. */
@@ -103,6 +113,17 @@ export async function setWordTopic(entry, topicId) {
   const w = ownWord(entry);
   if (w) await addCustomWord({ ...w, topics: topicId ? [topicId] : [] });
 }
+/** Built-in topics that fit a word, from the words already in them (see lib/topic-suggest.js). No AI. */
+let suggester = { glossary: null, version: -1, fn: null };
+export function suggestTopicsFor(entry) {
+  if (suggester.glossary !== glossary || suggester.version !== topicsVersion) {
+    const list = TOPICS.filter((t) => t.id !== "names").map((t) => ({ id: t.id, title: t.title, words: topicEntries(t.id) }));
+    suggester = { glossary, version: topicsVersion, fn: topicSuggester(list) };
+  }
+  return suggester.fn(entry);
+}
+/** Your own words that aren't in any topic yet (the "Not sorted yet" deck). */
+export const unsortedWords = () => glossary.entries.filter((e) => !e.ai && !topicIdsOf(e).length);
 export const getGlossary = () => glossary;
 export const getCustomWords = () => customWords;
 export function onGlossaryChange(fn) {
@@ -113,7 +134,7 @@ let wordsJson = null;
 function rebuild(words) {
   wordsJson = JSON.stringify(words);
   customWords = words;
-  glossary = buildGlossary(WORD_LISTS, customWords);
+  glossary = buildGlossary(GLOSSARY_LISTS, customWords);
   listeners.forEach((fn) => fn(glossary));
 }
 
@@ -160,6 +181,7 @@ export function listBadge(id) {
   if (id === "custom") return "mine";
   if (id === "ai") return "AI · unreviewed";
   if (id === "thanksgiving") return "feasts";
+  if (id === "names") return "Bible names";
   return id;
 }
 

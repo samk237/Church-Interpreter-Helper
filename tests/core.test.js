@@ -160,3 +160,26 @@ describe("website login", () => {
     expect(readCookie("", "x")).toBe("");
   });
 });
+
+describe("AI topic suggestions for your words", async () => {
+  const { parseTopicRequest, parseTopicResponse, suggestTopicsWithProviders } = await import("../server/core/ai.js");
+  const topics = [{ id: "worship", title: "Worship" }, { id: "health", title: "Health" }];
+  const words = [{ ko: "금식", en: "fasting" }, { ko: "불면증", en: "insomnia" }, { ko: "카톡", en: "KakaoTalk" }];
+
+  it("checks the request", () => {
+    expect(parseTopicRequest({ words: [], topics }).error).toBeTruthy();
+    expect(parseTopicRequest({ words, topics: [{ id: "Bad Id!", title: "x" }] }).error).toBeTruthy();
+    expect(parseTopicRequest({ words, topics }).words).toHaveLength(3);
+  });
+
+  it("keeps only topic ids that exist", () => {
+    const raw = '```json\n{"topics": {"금식": "worship", "불면증": "health", "카톡": "made-up"}}\n```';
+    expect(parseTopicResponse(raw, words, topics)).toEqual({ 금식: "worship", 불면증: "health" });
+  });
+
+  it("tries the next AI when one fails", async () => {
+    const bad = { id: "a", label: "A", complete: async () => { throw new Error("busy"); } };
+    const good = { id: "b", label: "B", complete: async () => '{"topics":{"금식":"worship"}}' };
+    expect(await suggestTopicsWithProviders([bad, good], { words, topics })).toEqual({ suggestions: { 금식: "worship" }, provider: "B" });
+  });
+});

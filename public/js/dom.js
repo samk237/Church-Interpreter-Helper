@@ -28,7 +28,8 @@ export function snapshot(entry) {
   };
 }
 
-export function renderEntry(entry) {
+/** One glossary word with all its meanings. `head` = extra controls next to the word (e.g. a Pin button). */
+export function renderEntry(entry, { head = null } = {}) {
   const notes = entry.senses.map((s) => s.note).filter(Boolean);
   return h(
     "div",
@@ -38,7 +39,8 @@ export function renderEntry(entry) {
       { class: "entry-head" },
       h("span", { class: "entry-ko" }, entry.ko),
       entry.star ? h("span", { class: "star", title: "Marked important" }, "★") : null,
-      entry.alts?.length ? h("span", { class: "entry-alt" }, `also: ${entry.alts.join(", ")}`) : null
+      entry.alts?.length ? h("span", { class: "entry-alt" }, `also: ${entry.alts.join(", ")}`) : null,
+      head
     ),
     h(
       "ul",
@@ -49,16 +51,17 @@ export function renderEntry(entry) {
   );
 }
 
-export function renderPassages(payload, { compact = false } = {}) {
+/** Bible passages side by side. `controls(passage, i)` adds buttons under each passage (Interpret tab). */
+export function renderPassages(payload, { compact = false, controls = null } = {}) {
   const wrap = h("div", { class: "passages" });
-  for (const p of payload.passages) {
+  for (const [i, p] of payload.passages.entries()) {
     const verses = h(
       "div",
       { class: `verses lang-${settings.verseLang}` },
       p.verses.map((v) =>
         h(
           "div",
-          { class: "verse" },
+          { class: "verse", dataset: { ref: `${v.chapter}:${v.verse}` } },
           h("span", { class: "vnum" }, p.segments.length > 1 || p.verses.some((x) => x.chapter !== p.verses[0].chapter) ? `${v.chapter}:${v.verse}` : v.verse),
           h("span", { class: "en" }, v.en || "—"),
           h("span", { class: "ko" }, v.ko || "—")
@@ -96,7 +99,8 @@ export function renderPassages(payload, { compact = false } = {}) {
               h("span", { class: "passage-ref" }, p.reference, h("span", { class: "ko" }, p.referenceKo)),
               copyBtn
             ),
-        verses
+        verses,
+        controls ? controls(p, i) : null
       )
     );
   }

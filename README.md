@@ -17,7 +17,7 @@ Nothing needs to run on a schedule, and nothing needs to be stopped. The website
 
 | Run in this folder | When |
 |---|---|
-| **`npm run web:deploy`** | After **any change to the code**, including hand edits to the built-in word lists in `data/word-lists.js` or the flashcard topics in `data/topics.js`. Words added through the app don't need it. |
+| **`npm run web:deploy`** | After **any change to the code**, including hand edits to the built-in word lists in `data/word-lists.js`, the Bible names in `data/bible-names.js`, or the flashcard topics in `data/topics.js`. Words added through the app don't need it. |
 | `npm run sync` | Rarely. Mac mode merges with the website automatically while it runs. Use this to merge without starting the app, or `npm run sync -- --dry-run` to preview. |
 | `npm run web:setup` | To change the website password, or to swap in a new Gemini or ESV key. It publishes the site too. |
 | `npm start` / `npm run phone` | Runs Mac mode (see below). |
@@ -101,6 +101,10 @@ The app follows your device's theme by default. Tap the circle icon at the top r
 - **AI words are saved for review automatically.** Each AI answer for a single word is saved as *AI · unreviewed*, so you don't have to judge it mid-service. Next time it matches instantly, still flagged. You can tap **✓ Correct** or **Edit** right away, or review later: the **Glossary** tab shows a count badge, and its *🤖 AI — needs review* filter has ✓ (keep), Edit (fix), and ✗ (delete) for each word. Confirmed words become permanent. Unreviewed words stay out of flashcard decks.
 - **Phrases up to about a sentence** (≤ 200 characters) are translated automatically. The AI translation of the sentence comes first, using your glossary terms, with *Your terms in this sentence* listed underneath. For longer text you get a button; for full paragraphs, use Claude.
 - **English → Korean is automatic.** Type English and it does a reverse lookup in your lists, or uses the AI if the word isn't there.
+- **Numbers, worked out exactly (no AI).** `3억 5천만` → *350 million*, `1만 2천 원` → *12,000 won ≈ $8.57*, `오천여 명` → *over 5,000 people*, `수천 명` → *thousands of people*, `스무 살`, `세 시 반` → *3:30*, `11월 30일` → *November 30*, `30평` → m² and sq ft, `170센티` → 5 ft 7 in, `30도` → °F, plus Bible units (달란트, 데나리온, 규빗, 리). The answer shows as a chip while you type, before you press Enter. `350 million` turns into `3억 5천만` the other way. The exchange rate for won is in settings (**₩ per $1**). Words that only look like numbers (구원, 천사, 만세, 십일조, 백성) are left alone.
+- **Bible names and places.** About 360 people, places, peoples and names of God in 개역한글 spellings with the ESV's English: 브엘세바 → Beersheba, 아하수에로 → Ahasuerus, 여호와 이레 → The LORD will provide. Modern spellings work too (이집트, 아테네, 메시아). Names that are also everyday words (바로, 누가, 사라, 마르다, 입다, 아이, 다소…) only match when you type them on their own, never inside a sentence you paste. Each name is checked against the bundled 개역한글 text by the tests.
+- **Pin words for this service.** Every answer has a **Pin** button, AI answers included. Pinned words stay in a strip at the top of the session with their meanings. The strip scrolls sideways when there are many (a mouse wheel works too). Tap a pin to see a long meaning in full, and × to unpin it. Pins belong to the session, so next week starts clean, and they're shared by your devices. Export includes them.
+- **Aa: bigger text** for reading at arm's length (a phone on a music stand). Tap it to go Normal → Large → Extra large. This is per device, so your phone can be big while your laptop stays normal.
 
 ### Scripture
 Type references the way you'd jot them down:
@@ -108,6 +112,8 @@ Type references the way you'd jot them down:
 `Jn 3:16` · `Mt 16:16 -20` · `1Jn 3:8` · `롬 10:17` · `요한복음 3장 16-18절` · `시편 23편` · `Rom 8:1-2, 28` · `Eph 6:10-18; Jas 4:7` · `Matthew 4:23-5:2` · `Jude 3`
 
 All 66 books are supported, with English and Korean names and abbreviations. Verses appear side by side in English (ESV) and Korean (개역한글); you can switch to one language in settings (the slider icon, top right), with a Copy button. Lookups are instant and work offline, up to 200 verses per request.
+
+**Keep reading along:** under each passage, **＋ Next verse** adds the following verse to the ones already showing, so you can keep tapping it as the pastor reads on (it carries on into the next chapter). **＋ Verse before** adds the one before, and **Whole chapter** shows the whole chapter. The verse you were reading stays where it is on screen, and the longer passage is saved in the session.
 
 | Bible | Source | License |
 |---|---|---|
@@ -120,16 +126,36 @@ NIV, 개역개정, and BibleGateway text are copyrighted, and there is no free A
 ### Flashcards tab
 Decks, grouped in the Deck menu:
 - **Practice:** ★ Starred, Needs review (words you missed before), and All words.
-- **Topics:** every word sorted by subject. The topics are God, Jesus & the Holy Spirit · Salvation & grace · Sin & spiritual warfare · Christian life & character · Worship, prayer & offerings · Sacraments, feasts & ceremonies · The Bible & preaching · Bible phrases (with verses) · Church offices & organization · Missions, evangelism & ministry · Death, heaven & the end times · Theology, doctrine & church history · Other religions, shamanism & the occult · Darakbang terms · Emotions, personality & family · Health, illness & mental health · Society, work & news · Everyday words · Korean idioms, sayings & jokes. Words you add in the app appear in **Not sorted yet** until they're placed in a topic.
+- **Topics:** every word sorted by subject. The topics are God, Jesus & the Holy Spirit · Salvation & grace · Sin & spiritual warfare · Christian life & character · Worship, prayer & offerings · Sacraments, feasts & ceremonies · The Bible & preaching · Bible phrases (with verses) · Bible people & places · Church offices & organization · Missions, evangelism & ministry · Death, heaven & the end times · Theology, doctrine & church history · Other religions, shamanism & the occult · Darakbang terms · Emotions, personality & family · Health, illness & mental health · Society, work & news · Everyday words · Korean idioms, sayings & jokes. Words you add in the app appear in **Not sorted yet** until they're placed in a topic.
 - **Scripture** lists, **Saved decks** from a sermon scan, and the **Original word lists** (Word List #1, #2, …) plus My added words.
 
 Each card shows its topic at the top. To move a built-in word to another topic, edit [`data/topics.js`](data/topics.js), then run `npm run web:deploy`.
 
-**Your own topics:** tap **＋ New topic** under the Deck menu. Name it, search for words (Korean or English) and tap to add them. It appears under **My topics** at the top of the Deck menu, on every device. Choose it and tap **Edit topic** to rename it, change its words, or delete it. Deleting a topic never deletes the words.
+**Your own topics:** tap **＋ New topic** under the Deck menu (or in the Glossary). Name it, search for words (Korean or English) and tap to add them. It appears under **My topics** at the top of the Deck menu, on every device. Choose it and tap **Edit topic** to rename it, change its words, or delete it. Deleting a topic never deletes the words.
 Direction: KO→EN, EN→KO, or mixed. **Tap the card (or press Space) to flip it, and tap again to flip it back**, as often as you like. Then grade it with the buttons at the bottom (or **1 / 2 / 3**): Again / Good / Easy. You can grade without flipping if you already know it. Spaced repetition uses Leitner boxes, and missed cards come back within the same round. Scripture cards show the full passage on the back. Progress is saved with your data, so it carries over between your phone and PC. On a phone, everything fits on one screen with no scrolling.
+
+- **Swipe to grade**, like Quizlet: swipe the card right for **Good** or left for **Again** (the card says which as you drag; a short drag springs back). On a keyboard, → and ← do the same. Tapping still flips the card.
+- **⏱ Speed drill** (next to Progress) trains the instant recall you need while interpreting. Tap it to choose 2, 3 or 5 seconds per word (tap again to turn it off). A line along the top of the card runs out. Flip the card before it does and grade as usual. If time runs out, the card turns over by itself and counts as Again. Scripture cards are never timed.
+- **Progress** shows how many words you've mastered, are learning, and haven't seen yet, your streak and how many cards you did today, a bar for each of the last two weeks, your hardest words right now (with **Study these**), and every topic with its own bar (tap one to study it). **Back to cards** returns to where you were.
 
 ### Glossary tab
 Search Korean, English, notes, or 초성 (the search bar stays at the top while you scroll). Filter by topic or list, or tap **★ only**. Add your own words here. You can also **Download CSV** (it imports into Anki) or **Print**, which prints a two-column cheat sheet.
+
+- **Sort your words into topics.** When some of your words aren't in a flashcard topic, a note at the top says so: tap **Sort them**. Each word gets a suggested topic to tap, worked out from the words already in each topic and shown with the word it's based on, e.g. **＋ Worship, prayer & offerings** *like 중보기도* for 중보기도자. Or **choose any topic** (including your own), or **＋ New topic…** to make one with the word already in it. For words with no suggestion, **🤖 Ask AI** suggests one (labelled, so you can check it before you tap).
+- **＋ New topic** is here as well as in Flashcards.
+- **Clean-up report**: run it whenever you like. Once a week, after 2–3 services, works well, and a dot appears on the button when it's been a week. It lists words you looked up in recent services that aren't in your lists (with **Add**), AI words waiting for review, words that need a topic, possible typos (one letter away from a word you have), words you added that a list already has, words you keep missing in Flashcards, and deleted words still listed in your topics. Nothing changes until you press a button.
+
+### Ready for Sunday? (settings)
+Open settings (the slider icon, top right) and tap **✓ Ready for Sunday? Run the check**, so you don't have to test-run the app yourself. It does each thing for real and says plainly what's wrong:
+- the connection and your sign-in
+- whether this device has the newest version of the app (if not, **Reload now**)
+- that saving works: it saves a change and reads it back
+- that your words load and answer instantly
+- the Bible: ESV and 개역한글 for this session's passage, which also loads the passage so it shows if the signal drops
+- that the AI answers, and how fast
+- that this device keeps an offline copy
+
+On the website, a small **↻ Update** button also appears at the top whenever a newer version has been published; tap it to reload.
 
 ## Adding words
 
@@ -143,6 +169,7 @@ Search Korean, English, notes, or 초성 (the search bar stays at the top while 
   ```
   `alt` holds other spellings to accept, `note` holds nuance shown in yellow, and `star` adds the word to the Starred deck.
   Then add each new word to a topic in [`data/topics.js`](data/topics.js), so it shows up in that topic's flashcard deck.
+- **A Bible name or place:** add it to [`data/bible-names.js`](data/bible-names.js) in the same format, spelled as in 개역한글 (put modern spellings in `alt`). Add `noScan: true` if it's also an everyday word. It joins the *Bible people & places* topic by itself.
 
 ## AI for words not in your lists (fallback only)
 
@@ -173,7 +200,7 @@ Your data is never committed to git. This repository is public; only the built-i
 ## Project layout
 
 ```
-server.js                  Mac server (Express): static app, /api/esv, /api/translate, /api/custom-words, /api/sync, phone mode
+server.js                  Mac server (Express): static app, /api/esv, /api/translate, /api/suggest-topics, /api/custom-words, /api/sync, phone mode
 functions/                 the same APIs for the website (Cloudflare Pages Functions) + password gate (_middleware.js)
 server/core/               shared by both: ai.js (Gemini/Claude/Workers AI), esv.js, auth.js,
                            user-data.js + user-data-api.js (your data: items, newest change wins), custom-words.js (word rules)
@@ -186,10 +213,14 @@ lib/korean.js              Hangul helpers (jamo, 초성, particles, conjugation 
 lib/reference.js           scripture reference parser (EN + KO)
 lib/scripture-service.js   passage assembly + ESV alignment (browser); lib/verse-counts.js
 lib/mt-prompt.js           AI prompts
+lib/numbers.js             Korean numbers, units and dates → English (and English amounts → Korean)
+lib/topic-suggest.js       suggested flashcard topics for your words (no AI)
 data/word-lists.js         YOUR word lists (incl. Darakbang terms) + scripture lists
+data/bible-names.js        Bible people, places and names of God (개역한글 spellings, ESV English)
 data/topics.js             which words go in which flashcard topic deck
 data/my-data.json          your data on the Mac (not committed — the repo is public)
-public/                    the app (index.html, styles.css, js/ — js/sync.js keeps devices in step, icons/, bible/…)
+public/                    the app (index.html, styles.css, js/ — js/sync.js keeps devices in step, js/cleanup.js the
+                           clean-up report, js/ready-check.js the Ready for Sunday check, icons/, bible/…)
 scripts/                   build-bibles, build-web, web-setup, sync (npm run sync)
 tests/                     vitest
 ```

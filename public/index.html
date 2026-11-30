@@ -12,6 +12,7 @@
       } catch (e) {}
     </script>
     <meta name="color-scheme" content="light dark" />
+    <meta name="app-version" content="dev" />
     <meta name="theme-color" content="#f6f3ea" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1b1c18" media="(prefers-color-scheme: dark)" />
     <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
@@ -33,6 +34,7 @@
         <button class="tab" data-view="study" role="tab">Flashcards</button>
         <button class="tab" data-view="glossary" role="tab">Glossary</button>
       </nav>
+      <button id="updateBtn" class="update-btn" type="button" title="A newer version of the app is published. Tap to reload." aria-label="Update the app" hidden>↻<span class="update-label"> Update</span></button>
       <div class="top-actions">
         <button id="themeBtn" class="icon-btn" title="Theme" aria-label="Switch theme"></button>
         <button id="settingsBtn" class="icon-btn" title="Settings" aria-label="Settings" aria-expanded="false">
@@ -46,6 +48,11 @@
     </header>
 
     <div id="settingsPanel" class="settings-panel" hidden>
+      <div class="settings-row ready-row">
+        <button id="readyBtn" class="pill-btn small" type="button">✓ Ready for Sunday? Run the check</button>
+        <span id="readyLast" class="muted small"></span>
+        <div id="readyResults" class="ready-results" hidden></div>
+      </div>
       <div class="settings-row">
         <span class="field-inline">
           <span>Theme</span>
@@ -67,6 +74,10 @@
           <input type="checkbox" id="autoMtToggle" />
           <span>Ask AI automatically for words not in my lists</span>
         </label>
+        <label class="field-inline" title="Used when you type an amount in won, e.g. 3억 원">
+          <span>₩ per $1</span>
+          <input id="wonRateInput" type="number" min="100" max="100000" step="10" inputmode="numeric" />
+        </label>
       </div>
       <div class="settings-row">
         <div id="phonePanel" class="phone-panel" hidden></div>
@@ -86,12 +97,14 @@
           <span id="sessionSpeaker" class="muted"></span>
         </div>
         <div class="session-actions">
+          <button id="textSizeBtn" class="ghost-btn small text-size-btn" type="button">Aa</button>
           <button id="exportSessionBtn" class="ghost-btn small">Export</button>
           <button id="manageSessionsBtn" class="ghost-btn small">Sessions</button>
         </div>
       </div>
 
       <main class="chat-container">
+        <div id="pinBar" class="pin-bar" aria-label="Pinned words" hidden></div>
         <ul id="chatLog" class="chat-log" aria-live="polite"></ul>
         <div id="liveSuggest" class="live-suggest" hidden></div>
         <form id="chatForm" class="chat-form">
@@ -131,6 +144,8 @@
           <span id="progressText" class="muted small"></span>
           <span class="deck-tools">
             <button id="editTopicBtn" class="text-btn" type="button" hidden>Edit topic</button>
+            <button id="speedBtn" class="text-btn" type="button" aria-pressed="false">⏱ Speed drill</button>
+            <button id="progressBtn" class="text-btn" type="button" aria-pressed="false">Progress</button>
             <button id="newTopicBtn" class="text-btn" type="button">＋ New topic</button>
           </span>
         </div>
@@ -159,10 +174,13 @@
       <div class="glossary-tools">
         <span id="glossaryCount" class="muted small"></span>
         <span class="glossary-actions">
-          <button id="downloadCsvBtn" class="text-btn" type="button" title="For Anki or a spreadsheet">Download CSV</button>
+          <button id="glossaryNewTopicBtn" class="text-btn" type="button" title="Group words into a flashcard topic">＋ New topic</button>
+          <button id="cleanupBtn" class="text-btn" type="button" title="Things to tidy up after a few services">Clean-up<span class="wide-only"> report</span></button>
+          <button id="downloadCsvBtn" class="text-btn" type="button" title="Download CSV, for Anki or a spreadsheet"><span class="wide-only">Download </span>CSV</button>
           <button id="printGlossaryBtn" class="text-btn" type="button" title="Print a cheat sheet">Print</button>
         </span>
       </div>
+      <div id="sortBanner" class="sort-banner" hidden></div>
       <details class="add-word" id="addWordBox">
         <summary>＋ Add a word</summary>
         <form id="addWordForm" class="add-word-form">
@@ -177,7 +195,12 @@
       <div id="glossaryTable" class="glossary-table"></div>
     </section>
 
-    <!-- ================= TOPIC DIALOG (Flashcards → New topic) ================= -->
+    <!-- ================= CLEAN-UP REPORT (Glossary) ================= -->
+    <dialog id="cleanupDialog" class="modal">
+      <div id="cleanupCard" class="modal-card cleanup-card"></div>
+    </dialog>
+
+    <!-- ================= TOPIC DIALOG (Flashcards / Glossary → New topic) ================= -->
     <dialog id="topicDialog" class="modal">
       <form id="topicForm" class="modal-card"></form>
     </dialog>
