@@ -2139,26 +2139,11 @@ body[data-text-size] .chat-log .verse .ko {
 .field-hint.warn {
   color: var(--ai);
 }
-.speaker-chips,
-.speaker-filter {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.field select {
+  width: 100%;
 }
-.speaker-chips {
-  margin: -4px 0 12px;
-}
-.speaker-chips .chip,
-.speaker-filter .chip {
-  min-height: 34px;
-  padding: 4px 11px;
-}
-.speaker-chips .chip[aria-pressed="true"],
-.speaker-filter .chip[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--text);
-  font-weight: 600;
+.field select + input {
+  margin-top: 6px;
 }
 .sheet-actions {
   display: flex;
@@ -2178,6 +2163,7 @@ body[data-text-size] .chat-log .verse .ko {
   top: 0;
   z-index: 1;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 12px 0 10px;
   background: var(--surface);
@@ -2186,12 +2172,13 @@ body[data-text-size] .chat-log .verse .ko {
   flex: 1;
   min-width: 0;
 }
+.history-tools #speakerFilter {
+  flex: 1 1 100%;
+  max-width: none;
+}
 .history-tools select {
   flex: none;
   max-width: 42%;
-}
-.speaker-filter {
-  margin-bottom: 4px;
 }
 .history-month {
   margin: 18px 0 2px;

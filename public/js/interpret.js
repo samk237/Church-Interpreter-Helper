@@ -649,7 +649,18 @@ function initSessionDialog() {
   $("sessionBackBtn").addEventListener("click", () => (sessionView === "edit" ? leaveEdit() : showSessionView("new")));
   $("historyBtn").addEventListener("click", () => (sessionView === "edit" ? leaveEdit() : showSessionView("history")));
   $("newScripture").addEventListener("input", renderScripturePreview);
-  $("newSpeaker").addEventListener("input", renderSpeakerChoices);
+  $("speakerSelect").addEventListener("change", (e) => {
+    const input = $("newSpeaker");
+    const someoneNew = e.target.value === NEW_SPEAKER;
+    input.value = someoneNew ? "" : e.target.value;
+    input.hidden = !someoneNew;
+    if (someoneNew) input.focus();
+  });
+  $("speakerFilter").addEventListener("change", (e) => {
+    historySpeaker = e.target.value;
+    save("cih.sessionSpeaker", historySpeaker);
+    renderHistory();
+  });
   const sort = $("sessionSort");
   sort.append(...SORTS.map(([value, label]) => h("option", { value }, label)));
   sort.addEventListener("change", () => {
@@ -710,30 +721,26 @@ function renderScripturePreview() {
   el.textContent = labels ? `📖 ${labels.en} · ${labels.ko}. Pinned to the top of the session.` : value ? "Not a passage the app can read. It's kept as a note." : "";
 }
 
-/** Speakers you've had before: tap one instead of typing it (also offered as a dropdown while typing). */
+/**
+ * Speaker: a dropdown of the speakers you've had (most recent first), and "Someone new…" for a name
+ * you haven't used yet, which shows the name box. With no past speakers there's just the box.
+ */
+const NEW_SPEAKER = "__someone_new__";
 function renderSpeakerChoices() {
   const speakers = speakersOf(sessions);
-  $("speakerOptions").replaceChildren(...speakers.map((sp) => h("option", { value: sp.name })));
-  const current = speakerKey($("newSpeaker").value);
-  const box = $("speakerChips");
-  box.hidden = !speakers.length;
-  box.replaceChildren(
-    ...speakers.slice(0, 8).map((sp) =>
-      h(
-        "button",
-        {
-          class: "chip",
-          type: "button",
-          "aria-pressed": String(sp.key === current),
-          onclick: () => {
-            $("newSpeaker").value = sp.name;
-            renderSpeakerChoices();
-          },
-        },
-        sp.name
-      )
-    )
+  const select = $("speakerSelect");
+  const input = $("newSpeaker");
+  const current = speakerKey(input.value);
+  const known = speakers.find((sp) => sp.key === current);
+  select.hidden = !speakers.length;
+  select.replaceChildren(
+    h("option", { value: "" }, "Choose a speaker"),
+    ...speakers.map((sp) => h("option", { value: sp.name }, sp.name)),
+    h("option", { value: NEW_SPEAKER }, "Someone new…")
   );
+  select.value = known ? known.name : current ? NEW_SPEAKER : "";
+  if (known) input.value = known.name; // same spelling as before, so History groups them
+  input.hidden = Boolean(speakers.length) && select.value !== NEW_SPEAKER;
 }
 
 function renderHistory() {
@@ -742,22 +749,11 @@ function renderHistory() {
   if (historySpeaker && !speakers.some((sp) => sp.key === historySpeaker)) historySpeaker = "";
   const filter = $("speakerFilter");
   filter.hidden = !speakers.length;
-  const speakerChip = (key, label) =>
-    h(
-      "button",
-      {
-        class: "chip",
-        type: "button",
-        "aria-pressed": String(historySpeaker === key),
-        onclick: () => {
-          historySpeaker = key;
-          save("cih.sessionSpeaker", key);
-          renderHistory();
-        },
-      },
-      label
-    );
-  filter.replaceChildren(speakerChip("", `Everyone · ${sessions.length}`), ...speakers.map((sp) => speakerChip(sp.key, `${sp.name} · ${sp.count}`)));
+  filter.replaceChildren(
+    h("option", { value: "" }, `All speakers · ${sessions.length}`),
+    ...speakers.map((sp) => h("option", { value: sp.key }, `${sp.name} · ${sp.count}`))
+  );
+  filter.value = historySpeaker;
 
   const list = $("sessionList");
   list.replaceChildren();

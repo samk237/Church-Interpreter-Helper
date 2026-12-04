@@ -233,12 +233,11 @@
               <input id="newScripture" placeholder="요 15:1-11 or John 15:1-11" />
             </label>
             <p id="scripturePreview" class="field-hint" hidden></p>
-            <label class="field">
-              <span class="field-label">Pastor / Speaker</span>
-              <input id="newSpeaker" placeholder="Pastor Kim" list="speakerOptions" />
-            </label>
-            <datalist id="speakerOptions"></datalist>
-            <div id="speakerChips" class="speaker-chips" hidden></div>
+            <div class="field">
+              <label class="field-label" for="speakerSelect">Pastor / Speaker</label>
+              <select id="speakerSelect" hidden></select>
+              <input id="newSpeaker" placeholder="Pastor Kim" aria-label="Speaker's name" />
+            </div>
             <div class="sheet-actions">
               <button id="historyBtn" class="ghost-btn" type="button">History</button>
               <button id="createSessionBtn" class="pill-btn" type="submit">Create &amp; open</button>
@@ -248,8 +247,8 @@
             <div class="history-tools">
               <input id="sessionSearch" type="search" placeholder="Search sessions" aria-label="Search by title, passage, speaker or date" title="Title, passage, speaker or date" />
               <select id="sessionSort" aria-label="Sort sessions"></select>
+              <select id="speakerFilter" aria-label="Show one speaker's sessions" hidden></select>
             </div>
-            <div id="speakerFilter" class="speaker-filter" hidden></div>
             <div id="sessionList" class="session-list"></div>
           </section>
         </div>
