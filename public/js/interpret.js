@@ -4,6 +4,7 @@ import { readNumber } from "/lib/numbers.js";
 import { addCustomWord, confirmAiWord, fetchScripture, getGlossary, load, machineTranslate, onGlossaryChange, save, settings } from "./state.js";
 import { getAll, onDataChange, removeItem, setItem } from "./sync.js";
 import { isShortTerm } from "/lib/mt-prompt.js";
+import { SORTS, createdOf, filterSessions, groupByMonth, lastUsed, lookupCount, passageLabels, sortSessions, speakerKey, speakersOf } from "/lib/sessions.js";
 import { download, h, renderEntry, renderPassages, snapshot } from "./dom.js";
 
 // Up to about one sentence is translated automatically; longer text gets a button (use Claude for paragraphs).
@@ -15,6 +16,7 @@ const chatForm = $("chatForm");
 const chatInput = $("chatInput");
 const liveSuggest = $("liveSuggest");
 const sessionDialog = $("sessionDialog");
+const passageDialog = $("passageDialog");
 const pinBar = $("pinBar");
 
 // Sessions are synced across devices (see sync.js); which one is open is remembered per device.
@@ -26,7 +28,11 @@ let sessions = loadSessions();
 let activeSessionId = load("cih.activeSession", null);
 if (!sessions.some((s) => s.id === activeSessionId)) activeSessionId = sessions[sessions.length - 1]?.id ?? null;
 
-const saveSession = (s) => s && setItem("sessions", s.id, s);
+function saveSession(s) {
+  if (!s) return;
+  s.updatedAt = Date.now(); // for "Last used" in History
+  setItem("sessions", s.id, s);
+}
 const sessionOf = (msg) => sessions.find((s) => s.transcript.includes(msg)) ?? activeSession();
 const activeSession = () => sessions.find((s) => s.id === activeSessionId) ?? null;
 
@@ -48,18 +54,14 @@ export function initInterpret() {
     clearTimeout(t);
     t = setTimeout(updateSuggest, 60);
   });
-  $("manageSessionsBtn").addEventListener("click", openSessionDialog);
+  $("manageSessionsBtn").addEventListener("click", () => openSessionDialog("new"));
   // Tap the session's name to rename it (or change its passage / speaker).
-  $("sessionTitle").addEventListener("click", () => {
-    openSessionDialog();
-    if (activeSession()) startEditing(activeSession());
-  });
-  sessionDialog.addEventListener("close", resetSessionForm);
-  $("createSessionBtn").addEventListener("click", onCreateSession);
+  $("sessionTitle").addEventListener("click", () => (activeSession() ? startEditing(activeSession()) : openSessionDialog("new")));
+  initSessionDialog();
   $("exportSessionBtn").addEventListener("click", exportSession);
   $("sessionScripture").addEventListener("click", () => {
     const s = activeSession();
-    if (s?.scripture) submit(s.scripture);
+    if (s?.scripture) openPassage(s.scripture);
   });
   initTextSize();
   // A mouse wheel scrolls the pinned words sideways.
@@ -82,7 +84,7 @@ export function initInterpret() {
     renderAll();
   });
   renderAll();
-  if (!activeSessionId) openSessionDialog();
+  if (!activeSessionId) openSessionDialog("new");
 }
 
 // ---------------------------------------------------------------------------
@@ -156,12 +158,32 @@ function buildLookupData(text) {
 // Machine-translate only when your lists didn't fully answer it (single words matched via conjugation count as answered).
 const needsMt = (data) => !data.number && data.exact.length === 0 && (data.found.length === 0 || data.sentence || data.long);
 
+// Never wait on nothing: after a few seconds offer "Try again"; after 30 seconds stop and say so.
+const MT_SLOW_MS = 6000;
+const MT_GIVE_UP_MS = 30000;
+const mtWaiting = new Map(); // attempt id → AbortController, while the request is out
+
 async function runMt(data, bubble, msg) {
+  mtWaiting.get(data.mt?.id)?.abort(); // "Try again" while still waiting: drop the old request
+  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const controller = new AbortController();
+  mtWaiting.set(id, controller);
   const hints = [...data.exact, ...data.found.map((f) => f.entry)].map((e) => ({ ko: e.ko, en: e.senses[0]?.en ?? "" }));
-  data.mt = { loading: true };
+  data.mt = { loading: true, id };
   fillBubble(bubble, data);
+  let timedOut = false;
+  const slow = setTimeout(() => {
+    if (data.mt?.id !== id) return;
+    data.mt.slow = true;
+    fillBubble(bubble, data, { scroll: false });
+  }, MT_SLOW_MS);
+  const giveUp = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, MT_GIVE_UP_MS);
   try {
-    const r = await machineTranslate(data.query, data.language, hints);
+    const r = await machineTranslate(data.query, data.language, hints, { signal: controller.signal });
+    if (data.mt?.id !== id) return; // a newer try replaced this one
     const g = getGlossary();
     const suggestions = (r.suggestions ?? []).map((s) => {
       const entry = data.language === "ko" ? g.get(s.term) : null;
@@ -171,7 +193,12 @@ async function runMt(data, bubble, msg) {
     data.mt = { text: r.translatedText, provider: r.provider, corrected: r.corrected ?? null, suggestions, glossaryEntry, saved: null };
     if (!glossaryEntry && !data.sentence && !data.long && isShortTerm(data.query)) data.mt.saved = await saveAiWord(data, r);
   } catch (error) {
-    data.mt = { error: error.message };
+    if (data.mt?.id !== id) return;
+    data.mt = { error: timedOut ? `No answer after ${MT_GIVE_UP_MS / 1000} seconds.` : error.message, detail: error.detail || "" };
+  } finally {
+    clearTimeout(slow);
+    clearTimeout(giveUp);
+    mtWaiting.delete(id);
   }
   fillBubble(bubble, data);
   msg.text = plainLookup(data);
@@ -203,7 +230,12 @@ function renderResult(data) {
     return h(
       "div",
       {},
-      h("div", { class: "source-label scripture" }, `📖 ${data.payload.english?.short ?? "English"} · ${data.payload.korean?.short ?? "Korean"}`),
+      h(
+        "div",
+        { class: "scripture-top" },
+        h("div", { class: "source-label scripture" }, `📖 ${data.payload.english?.short ?? "English"} · ${data.payload.korean?.short ?? "Korean"}`),
+        passagePinButton(data.query)
+      ),
       renderPassages(data.payload, { controls: (p, i) => scriptureControls(data, p, i) })
     );
   }
@@ -289,7 +321,29 @@ function renderFoundTable(data) {
 /** The AI box — always visually separate from your glossary. */
 function renderMt(data, { sentence }) {
   const mt = data.mt;
-  if (mt?.loading) return h("div", { class: "mt-box" }, h("span", { class: "muted small" }, sentence ? "AI is translating…" : "Asking AI…"));
+  if (mt?.loading && mtWaiting.has(mt.id)) {
+    return h(
+      "div",
+      { class: "mt-box" },
+      h("span", { class: "muted small mt-waiting" }, sentence ? "AI is translating…" : "Asking AI…", mt.slow ? " Taking longer than usual." : ""),
+      mt.slow ? h("div", { class: "row-actions" }, retryMtButton(data)) : null
+    );
+  }
+  if (mt?.loading || mt?.error) {
+    // Failed, timed out, or cut off (the app was closed or reloaded while waiting).
+    return h(
+      "div",
+      { class: "mt-box mt-failed" },
+      h("div", { class: "source-label mt-fail" }, "⚠ AI didn't answer"),
+      h("div", { class: "muted small", title: mt.detail || "" }, mt.error ?? "The app was closed or reloaded while waiting."),
+      h(
+        "div",
+        { class: "row-actions" },
+        retryMtButton(data),
+        sentence ? null : h("button", { class: "ghost-btn small", type: "button", onclick: (e) => e.currentTarget.replaceWith(saveWordControls(data, true)) }, "Add to my words")
+      )
+    );
+  }
 
   if (mt?.text) {
     const box = h("div", { class: "mt-box" });
@@ -334,10 +388,6 @@ function renderMt(data, { sentence }) {
     return box;
   }
 
-  if (mt?.error) {
-    return h("div", { class: "mt-box" }, h("span", { class: "muted small" }, `AI fallback unavailable: ${mt.error}`), sentence ? null : saveWordControls(data));
-  }
-
   return h(
     "div",
     { class: "row-actions" },
@@ -353,6 +403,21 @@ function renderMt(data, { sentence }) {
       sentence ? "Translate sentence (AI)" : "Ask AI"
     ),
     sentence ? null : h("button", { class: "ghost-btn small", onclick: (e) => e.target.replaceWith(saveWordControls(data, true)) }, "Add to my words")
+  );
+}
+
+function retryMtButton(data) {
+  return h(
+    "button",
+    {
+      class: "ghost-btn small",
+      type: "button",
+      onclick: (e) => {
+        const bubbleEl = e.currentTarget.closest(".chat-bubble");
+        runMt(data, bubbleEl, findMsgForBubble(bubbleEl) ?? { text: "" });
+      },
+    },
+    "Try again"
   );
 }
 
@@ -440,7 +505,8 @@ function updateSuggest() {
     liveSuggest.hidden = false;
     return;
   }
-  const number = readNumber(text, { wonPerDollar: settings.wonPerDollar });
+  // Same rule as pressing Enter: a word in your lists (셋 = Seth) wins over a number reading.
+  const number = getGlossary().get(text) && !/\d/.test(text) ? null : readNumber(text, { wonPerDollar: settings.wonPerDollar });
   if (number) {
     liveSuggest.append(h("button", { class: "chip number-chip", type: "button", onclick: () => submit(text) }, "🔢 ", h("b", {}, number.title), number.lines[0] ? h("span", { class: "en" }, trim(number.lines[0], 40)) : null));
   }
@@ -495,11 +561,11 @@ function appendBubble(role, content) {
   return li;
 }
 
-function fillBubble(bubble, data) {
-  const body = bubble.querySelector(".chat-text");
-  body.innerHTML = "";
-  body.append(renderResult(data));
-  scrollToBottom();
+function fillBubble(bubble, data, { scroll = true } = {}) {
+  const body = bubble?.querySelector(".chat-text");
+  if (!body) return;
+  body.replaceChildren(renderResult(data));
+  if (scroll) scrollToBottom();
 }
 
 function renderChatLog() {
@@ -535,77 +601,11 @@ function renderSessionInfo() {
   $("sessionSpeaker").textContent = s?.speaker ? `· ${s.speaker}` : "";
 }
 
-function renderSessionList() {
-  const list = $("sessionList");
-  list.innerHTML = "";
-  if (!sessions.length) {
-    list.append(h("p", { class: "muted small" }, "No sessions yet. Create one below."));
-    return;
-  }
-  [...sessions]
-    .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
-    .forEach((s) => {
-      list.append(
-        h(
-          "div",
-          {
-            class: `session-item${s.id === activeSessionId ? " active" : ""}`,
-            onclick: () => {
-              setActive(s.id);
-              sessionDialog.close();
-            },
-          },
-          h(
-            "div",
-            { class: "session-meta" },
-            h("span", {}, s.title),
-            h("span", { class: "muted small" }, [s.scripture || "No passage", s.speaker, s.createdAt ? new Date(s.createdAt).toLocaleDateString() : ""].filter(Boolean).join(" · "))
-          ),
-          h(
-            "div",
-            { class: "session-item-actions" },
-            h(
-              "button",
-              {
-                class: "edit-btn",
-                type: "button",
-                title: "Rename, or change the passage or speaker",
-                onclick: (e) => {
-                  e.stopPropagation();
-                  startEditing(s);
-                },
-              },
-              "Edit"
-            ),
-            h(
-              "button",
-              {
-                class: "del-btn",
-                type: "button",
-                title: "Delete session",
-                onclick: (e) => {
-                  e.stopPropagation();
-                  if (!confirm(`Delete “${s.title}” and its history?`)) return;
-                  sessions = sessions.filter((x) => x.id !== s.id);
-                  removeItem("sessions", s.id);
-                  if (editingId === s.id) resetSessionForm();
-                  if (activeSessionId === s.id) setActive(sessions[sessions.length - 1]?.id ?? null);
-                  else renderAll();
-                },
-              },
-              "Delete"
-            )
-          )
-        )
-      );
-    });
-}
-
 function renderAll() {
   renderSessionInfo();
   renderPins();
   renderChatLog();
-  renderSessionList();
+  if (sessionDialog.open && sessionView === "history") renderHistory();
 }
 
 function setActive(id) {
@@ -621,6 +621,8 @@ function createSession({ title, scripture = "", speaker = "" }) {
     scripture,
     speaker,
     transcript: [],
+    // The passage is pinned to the top from the start.
+    passages: passageLabels(scripture) ? [scripture] : [],
     createdAt: Date.now(),
   };
   sessions.push(s);
@@ -629,48 +631,294 @@ function createSession({ title, scripture = "", speaker = "" }) {
   return s;
 }
 
-// The form under the session list creates a session, or edits one after "Edit".
+// ---------------------------------------------------------------------------
+// The Sessions box has three pages: "new" (the form), "history" (past sessions,
+// with search, sort and a speaker filter) and "edit" (the same form for one session).
+// ---------------------------------------------------------------------------
+let sessionView = "new";
 let editingId = null;
+let editFrom = null; // "history" when Edit was tapped there, so Back goes back to it
+let historyQuery = "";
+let historySort = load("cih.sessionSort", "newest");
+let historySpeaker = load("cih.sessionSpeaker", "");
+const EMPTY_AFTER_MS = 7 * 24 * 3600 * 1000;
 
-function startEditing(s) {
+function initSessionDialog() {
+  $("sessionForm").addEventListener("submit", onSaveSession);
+  $("sessionCloseBtn").addEventListener("click", () => sessionDialog.close());
+  $("sessionBackBtn").addEventListener("click", () => (sessionView === "edit" ? leaveEdit() : showSessionView("new")));
+  $("historyBtn").addEventListener("click", () => (sessionView === "edit" ? leaveEdit() : showSessionView("history")));
+  $("newScripture").addEventListener("input", renderScripturePreview);
+  $("newSpeaker").addEventListener("input", renderSpeakerChoices);
+  const sort = $("sessionSort");
+  sort.append(...SORTS.map(([value, label]) => h("option", { value }, label)));
+  sort.addEventListener("change", () => {
+    historySort = sort.value;
+    save("cih.sessionSort", historySort);
+    renderHistory();
+  });
+  $("sessionSearch").addEventListener("input", (e) => {
+    historyQuery = e.target.value;
+    renderHistory();
+  });
+  sessionDialog.addEventListener("close", () => {
+    resetSessionForm();
+    sessionView = "new";
+  });
+}
+
+function openSessionDialog(view = "new") {
+  showSessionView(view);
+  if (!sessionDialog.open) sessionDialog.showModal?.();
+}
+
+function showSessionView(view) {
+  sessionView = view;
+  const history = view === "history";
+  const editing = view === "edit" ? sessions.find((s) => s.id === editingId) : null;
+  $("sessionForm").hidden = history;
+  $("sessionHistory").hidden = !history;
+  $("sessionCard").classList.toggle("tall", history);
+  $("sessionBackBtn").hidden = view === "new" || (view === "edit" && editFrom !== "history");
+  $("sessionDialogTitle").textContent = history ? "History" : editing ? "Edit session" : "New session";
+  $("sessionDialogHint").textContent = history
+    ? "Tap a session to open it."
+    : editing
+      ? "Rename it, or change its passage or speaker."
+      : "One for each service. Its lookups and pins stay with it.";
+  $("createSessionBtn").textContent = editing ? "Save changes" : "Create & open";
+  const historyBtn = $("historyBtn");
+  historyBtn.textContent = editing ? "Cancel" : `History · ${sessions.length}`;
+  historyBtn.hidden = !editing && !sessions.length;
+  if (history) {
+    $("sessionSearch").value = historyQuery;
+    renderHistory();
+  } else {
+    renderScripturePreview();
+    renderSpeakerChoices();
+  }
+  sessionDialog.querySelector(".sheet-body").scrollTop = 0;
+}
+
+/** Under the passage field: what the app reads it as (and that it will be pinned). */
+function renderScripturePreview() {
+  const value = $("newScripture").value.trim();
+  const labels = value ? passageLabels(value) : null;
+  const el = $("scripturePreview");
+  el.hidden = !value;
+  el.classList.toggle("warn", Boolean(value && !labels));
+  el.textContent = labels ? `📖 ${labels.en} · ${labels.ko}. Pinned to the top of the session.` : value ? "Not a passage the app can read. It's kept as a note." : "";
+}
+
+/** Speakers you've had before: tap one instead of typing it (also offered as a dropdown while typing). */
+function renderSpeakerChoices() {
+  const speakers = speakersOf(sessions);
+  $("speakerOptions").replaceChildren(...speakers.map((sp) => h("option", { value: sp.name })));
+  const current = speakerKey($("newSpeaker").value);
+  const box = $("speakerChips");
+  box.hidden = !speakers.length;
+  box.replaceChildren(
+    ...speakers.slice(0, 8).map((sp) =>
+      h(
+        "button",
+        {
+          class: "chip",
+          type: "button",
+          "aria-pressed": String(sp.key === current),
+          onclick: () => {
+            $("newSpeaker").value = sp.name;
+            renderSpeakerChoices();
+          },
+        },
+        sp.name
+      )
+    )
+  );
+}
+
+function renderHistory() {
+  $("sessionSort").value = historySort;
+  const speakers = speakersOf(sessions);
+  if (historySpeaker && !speakers.some((sp) => sp.key === historySpeaker)) historySpeaker = "";
+  const filter = $("speakerFilter");
+  filter.hidden = !speakers.length;
+  const speakerChip = (key, label) =>
+    h(
+      "button",
+      {
+        class: "chip",
+        type: "button",
+        "aria-pressed": String(historySpeaker === key),
+        onclick: () => {
+          historySpeaker = key;
+          save("cih.sessionSpeaker", key);
+          renderHistory();
+        },
+      },
+      label
+    );
+  filter.replaceChildren(speakerChip("", `Everyone · ${sessions.length}`), ...speakers.map((sp) => speakerChip(sp.key, `${sp.name} · ${sp.count}`)));
+
+  const list = $("sessionList");
+  list.replaceChildren();
+  if (!sessions.length) return list.append(h("p", { class: "muted small" }, "No sessions yet."));
+  const shown = sortSessions(filterSessions(sessions, { query: historyQuery, speaker: historySpeaker }), historySort);
+  if (!shown.length) {
+    list.append(
+      h("p", { class: "muted small" }, "No sessions match."),
+      h("button", { class: "ghost-btn small", type: "button", onclick: clearHistoryFilters }, "Show all sessions")
+    );
+    return;
+  }
+  if (shown.length < sessions.length) list.append(h("p", { class: "muted small history-count" }, `Showing ${shown.length} of ${sessions.length}`));
+  for (const g of groupByMonth(shown, historySort)) {
+    if (g.label) list.append(h("h3", { class: "history-month" }, g.label));
+    g.items.forEach((s) => list.append(sessionRow(s)));
+  }
+  // Sessions made by accident pile up: offer to clear the ones that were never used.
+  const empty = emptySessions();
+  if (empty.length >= 2) {
+    list.append(
+      h(
+        "div",
+        { class: "history-foot" },
+        h("button", { class: "ghost-btn small", type: "button", onclick: deleteEmptySessions }, `Delete ${empty.length} unused sessions`),
+        h("span", { class: "muted small" }, "Nothing looked up or pinned, more than a week old.")
+      )
+    );
+  }
+}
+
+function clearHistoryFilters() {
+  historyQuery = "";
+  historySpeaker = "";
+  save("cih.sessionSpeaker", "");
+  $("sessionSearch").value = "";
+  renderHistory();
+}
+
+const emptySessions = () =>
+  sessions.filter((s) => s.id !== activeSessionId && !s.transcript.length && !s.pins?.length && Date.now() - createdOf(s) > EMPTY_AFTER_MS);
+
+function deleteEmptySessions() {
+  const empty = emptySessions();
+  if (!empty.length || !confirm(`Delete ${empty.length} sessions that were never used?`)) return;
+  const ids = new Set(empty.map((s) => s.id));
+  sessions = sessions.filter((s) => !ids.has(s.id));
+  ids.forEach((id) => removeItem("sessions", id));
+  renderAll();
+  showSessionView("history");
+}
+
+const shortDate = (t) => (t ? new Date(t).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", ...(historySort === "title" ? { year: "numeric" } : {}) }) : "");
+
+function sessionRow(s) {
+  const labels = passageLabels(s.scripture);
+  const n = lookupCount(s);
+  const when = historySort === "used" ? `used ${shortDate(lastUsed(s))}` : shortDate(createdOf(s));
+  const open = () => {
+    setActive(s.id);
+    sessionDialog.close();
+  };
+  return h(
+    "div",
+    {
+      class: `session-item${s.id === activeSessionId ? " active" : ""}`,
+      role: "button",
+      tabindex: "0",
+      onclick: open,
+      onkeydown: (e) => e.key === "Enter" && e.target === e.currentTarget && open(),
+    },
+    h(
+      "div",
+      { class: "session-meta" },
+      h("span", { class: "session-name" }, s.title, s.id === activeSessionId ? h("span", { class: "badge open-badge" }, "Open") : null),
+      h("span", { class: "muted small" }, [labels ? `📖 ${labels.en}` : s.scripture, s.speaker, when, n ? `${n} lookup${n === 1 ? "" : "s"}` : "unused"].filter(Boolean).join(" · "))
+    ),
+    h(
+      "div",
+      { class: "session-item-actions" },
+      h(
+        "button",
+        {
+          class: "edit-btn",
+          type: "button",
+          title: "Rename, or change the passage or speaker",
+          onclick: (e) => {
+            e.stopPropagation();
+            startEditing(s, "history");
+          },
+        },
+        "Edit"
+      ),
+      h(
+        "button",
+        {
+          class: "del-btn",
+          type: "button",
+          title: "Delete session",
+          onclick: (e) => {
+            e.stopPropagation();
+            if (!confirm(`Delete “${s.title}” and its history?`)) return;
+            sessions = sessions.filter((x) => x.id !== s.id);
+            removeItem("sessions", s.id);
+            if (activeSessionId === s.id) setActive(sessions[sessions.length - 1]?.id ?? null);
+            else renderAll();
+            showSessionView("history");
+          },
+        },
+        "Delete"
+      )
+    )
+  );
+}
+
+function startEditing(s, from = null) {
   editingId = s.id;
+  editFrom = from;
   $("newTitle").value = s.title ?? "";
   $("newScripture").value = s.scripture ?? "";
   $("newSpeaker").value = s.speaker ?? "";
-  $("sessionFormTitle").textContent = `Edit “${s.title}”`;
-  $("createSessionBtn").textContent = "Save changes";
+  openSessionDialog("edit");
   $("newTitle").focus();
   $("newTitle").select();
 }
 
-function resetSessionForm() {
-  editingId = null;
-  ["newTitle", "newScripture", "newSpeaker"].forEach((id) => ($(id).value = ""));
-  $("sessionFormTitle").textContent = "New session";
-  $("createSessionBtn").textContent = "Create & select";
+function leaveEdit() {
+  const from = editFrom;
+  resetSessionForm();
+  if (from === "history") showSessionView("history");
+  else sessionDialog.close();
 }
 
-function onCreateSession(e) {
+function resetSessionForm() {
+  editingId = null;
+  editFrom = null;
+  ["newTitle", "newScripture", "newSpeaker"].forEach((id) => ($(id).value = ""));
+}
+
+function onSaveSession(e) {
   e.preventDefault();
   const title = $("newTitle").value.trim();
   const scripture = $("newScripture").value.trim();
-  const speaker = $("newSpeaker").value.trim();
-  const editing = editingId && sessions.find((s) => s.id === editingId);
+  const speaker = $("newSpeaker").value.trim().replace(/\s+/g, " ");
+  const editing = sessionView === "edit" && sessions.find((s) => s.id === editingId);
   if (editing) {
+    if (scripture !== (editing.scripture ?? "")) {
+      // A new passage replaces the old one in the pins.
+      const old = passageKey(editing.scripture ?? "");
+      editing.passages = (editing.passages ?? []).filter((q) => passageKey(q) !== old);
+      if (passageLabels(scripture) && !editing.passages.some((q) => passageKey(q) === passageKey(scripture))) editing.passages.unshift(scripture);
+    }
     Object.assign(editing, { title: title || editing.title, scripture, speaker });
     saveSession(editing);
     renderAll();
-    sessionDialog.close();
+    leaveEdit();
     return;
   }
   createSession({ title: title || `Session ${new Date().toLocaleDateString()}`, scripture, speaker });
   sessionDialog.close();
   if (scripture && looksLikeReference(scripture)) submit(scripture);
-}
-
-function openSessionDialog() {
-  renderSessionList();
-  sessionDialog.showModal?.();
 }
 
 function exportSession() {
@@ -680,6 +928,7 @@ function exportSession() {
   if (s.scripture) lines.push(`**Scripture:** ${s.scripture}  `);
   if (s.speaker) lines.push(`**Speaker:** ${s.speaker}  `);
   lines.push(`**Date:** ${new Date(s.createdAt ?? Date.now()).toLocaleString()}`, "");
+  if (s.passages?.length) lines.push(`**Pinned passages:** ${s.passages.map((q) => passageLabels(q)?.en ?? q).join("; ")}`, "");
   if (s.pins?.length) lines.push(`**Pinned:** ${s.pins.map((p) => `${p.ko} (${pinMeaning(p).en})`).join(", ")}`, "");
   for (const m of s.transcript) {
     lines.push(m.role === "user" ? `**▸ ${m.text}**` : m.text, "");
@@ -775,7 +1024,7 @@ function togglePin(item) {
   saveSession(s);
   renderPins();
   if (at < 0) pinBar.querySelector(".pin-scroll")?.scrollTo({ left: 1e6, behavior: "smooth" }); // show the new one
-  for (const b of chatLog.querySelectorAll(".pin-btn")) setPinButton(b, isPinned(b.dataset.pin));
+  for (const b of chatLog.querySelectorAll(".pin-btn[data-pin]")) setPinButton(b, isPinned(b.dataset.pin));
 }
 
 function setPinButton(b, on) {
@@ -795,12 +1044,26 @@ const entryWithPin = (e) => renderEntry(e, { head: pinButton(pinItem(e)) });
 
 function renderPins() {
   const pins = pinsOf();
-  pinBar.hidden = !pins.length;
-  if (!pins.length) return pinBar.replaceChildren();
+  const passages = passagesOf();
+  pinBar.hidden = !pins.length && !passages.length;
+  if (pinBar.hidden) return pinBar.replaceChildren();
   const scroll = pinBar.querySelector(".pin-scroll")?.scrollLeft ?? 0;
   const strip = h(
     "div",
     { class: "pin-scroll" },
+    passages.map((q) => {
+      const labels = passageLabels(q);
+      return h(
+        "div",
+        { class: "pin passage" },
+        h(
+          "button",
+          { class: "pin-word", type: "button", title: `${labels ? `${labels.en} · ${labels.ko}` : q}. Tap to read it.`, onclick: () => openPassage(q) },
+          h("b", {}, "📖 ", labels?.en ?? q)
+        ),
+        h("button", { class: "pin-x", type: "button", "aria-label": `Unpin ${labels?.en ?? q}`, title: "Unpin", onclick: () => togglePassagePin(q) }, "×")
+      );
+    }),
     pins.map((p) => {
       const { en, ai } = pinMeaning(p);
       return h(
@@ -816,8 +1079,98 @@ function renderPins() {
       );
     })
   );
-  pinBar.replaceChildren(h("span", { class: "pin-label", title: "Pinned words for this session" }, icon(PIN_ICON), String(pins.length)), strip);
+  pinBar.replaceChildren(h("span", { class: "pin-label", title: "Pinned for this session" }, icon(PIN_ICON), String(pins.length + passages.length)), strip);
   strip.scrollLeft = scroll;
+}
+
+// ---------------------------------------------------------------------------
+// Pinned passages: the session's passage (pinned when the session is made) and any you pin.
+// They sit first in the pin strip; tap one to read it without scrolling back through the chat.
+// ---------------------------------------------------------------------------
+const passageKey = (q) => passageLabels(q)?.en ?? String(q ?? "").trim();
+const passagesOf = () => activeSession()?.passages ?? [];
+const isPassagePinned = (q) => passagesOf().some((p) => passageKey(p) === passageKey(q));
+
+function togglePassagePin(query) {
+  const s = activeSession() ?? createSession({ title: `Session ${new Date().toLocaleDateString()}` });
+  const list = (s.passages ??= []);
+  const at = list.findIndex((p) => passageKey(p) === passageKey(query));
+  if (at >= 0) list.splice(at, 1);
+  else list.push(query);
+  saveSession(s);
+  renderPins();
+  for (const b of chatLog.querySelectorAll(".pin-btn[data-passage]")) setPinButton(b, isPassagePinned(b.dataset.passage));
+}
+
+function passagePinButton(query) {
+  const b = h("button", { class: "pin-btn", type: "button", dataset: { passage: query }, onclick: () => togglePassagePin(query) }, icon(PIN_ICON), h("span", { class: "label" }));
+  setPinButton(b, isPassagePinned(query));
+  return b;
+}
+
+const passageCache = new Map();
+/** The passage's text: already on screen in this session, fetched before, or looked up now. */
+async function passagePayload(query) {
+  if (passageCache.has(query)) return passageCache.get(query);
+  const shown = activeSession()?.transcript.find((m) => m.data?.type === "scripture" && passageKey(m.data.query) === passageKey(query));
+  const payload = shown?.data.payload ?? (await fetchScripture(query));
+  passageCache.set(query, payload);
+  return payload;
+}
+
+async function openPassage(query) {
+  const labels = passageLabels(query);
+  const body = h("div", { class: "sheet-body passage-body", tabindex: "-1", autofocus: true }, h("p", { class: "muted small" }, "Loading…"));
+  const pinned = isPassagePinned(query);
+  passageDialog.replaceChildren(
+    h(
+      "div",
+      { class: "modal-card sheet-card" },
+      h(
+        "header",
+        { class: "sheet-head" },
+        h("div", {}, h("h2", {}, labels?.en ?? query), labels ? h("p", { class: "muted small", lang: "ko" }, labels.ko) : null),
+        h("button", { class: "cu-close", type: "button", title: "Close", "aria-label": "Close", onclick: () => passageDialog.close() }, "×")
+      ),
+      body,
+      h(
+        "footer",
+        { class: "sheet-foot" },
+        h(
+          "button",
+          {
+            class: "ghost-btn small",
+            type: "button",
+            onclick: () => {
+              togglePassagePin(query);
+              passageDialog.close();
+            },
+          },
+          pinned ? "Unpin" : "Pin to the top"
+        ),
+        h(
+          "button",
+          {
+            class: "ghost-btn small",
+            type: "button",
+            onclick: () => {
+              passageDialog.close();
+              submit(query);
+            },
+          },
+          "Show in the chat"
+        )
+      )
+    )
+  );
+  passageDialog.onclick = (e) => e.target === passageDialog && passageDialog.close();
+  passageDialog.showModal?.();
+  try {
+    body.replaceChildren(renderPassages(await passagePayload(query)));
+  } catch (error) {
+    body.replaceChildren(h("div", { class: "note" }, error.message));
+  }
+  body.scrollTop = 0;
 }
 
 // ---------------------------------------------------------------------------

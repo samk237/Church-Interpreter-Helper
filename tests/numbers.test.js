@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { koreanNumber, parseNative, parseSino, readNumber, sayNumber } from "../lib/numbers.js";
+import { koreanNumber, nearNative, parseNative, parseSino, readNumber, sayNumber } from "../lib/numbers.js";
 
 const title = (t, o) => readNumber(t, o)?.title ?? null;
 
@@ -22,6 +22,37 @@ describe("Korean numbers", () => {
     expect(parseNative("스물다섯").value).toBe(25);
     expect(parseNative("마흔아홉").value).toBe(49);
     expect(parseNative("스무다섯")).toBeNull();
+  });
+
+  it("reads native numbers typed on their own", () => {
+    expect(readNumber("서른여섯")).toEqual({ title: "36", lines: [] });
+    expect(title("서른 여섯")).toBe("36");
+    expect(title("스물세")).toBe("23"); // not 스물 + 세 (years old)
+    expect(title("열하나")).toBe("11");
+    expect(title("다섯")).toBe("5");
+    expect(title("서른쯤")).toBe("about 30");
+    expect(title("마흔 정도")).toBe("about 40");
+    // Short words that are also ordinary words need a counter after them.
+    for (const word of ["열", "쉰", "한", "두", "세", "네", "스무"]) expect(readNumber(word), word).toBeNull();
+  });
+
+  it("reads a native number with a one-letter typo, and says so", () => {
+    expect(readNumber("서른여석")).toEqual({ title: "36", lines: ["Read as 서른여섯 (you typed 서른여석)"] });
+    expect(title("서른여석 살")).toBe("36 years old");
+    expect(nearNative("마은아홉")).toEqual({ value: 49, word: "마흔아홉" });
+    expect(nearNative("여석")).toBeNull(); // too short to guess
+    expect(nearNative("서른여섯")).toBeNull(); // nothing to correct
+  });
+
+  it("reads ordinals", () => {
+    expect(readNumber("첫째")).toEqual({ title: "first", lines: ["1st", "also “the eldest (child)”"] });
+    expect(title("둘째")).toBe("second");
+    expect(title("세 번째")).toBe("third");
+    expect(title("두번째")).toBe("second");
+    expect(title("스물한 번째")).toBe("21st");
+    expect(title("3번째")).toBe("third");
+    expect(readNumber("몇 번째")).toBeNull();
+    expect(readNumber("통째")).toBeNull();
   });
 
   it("says big numbers the English way", () => {

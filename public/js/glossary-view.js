@@ -1,6 +1,5 @@
 import {
   addCustomWord,
-  addToMyTopic,
   aiReviewCount,
   confirmAiWord,
   deleteCustomWord,
@@ -8,6 +7,7 @@ import {
   listBadge,
   myTopics,
   ownWord,
+  placeInTopic,
   setWordTopic,
   suggestTopicsFor,
   topicIdsOf,
@@ -18,7 +18,7 @@ import {
 } from "./state.js";
 import { download, h } from "./dom.js";
 import { openTopicEditor } from "./topic-editor.js";
-import { cleanupDue, openCleanup } from "./cleanup.js";
+import { cleanupDue, isHidden, openCleanup } from "./cleanup.js";
 
 const $ = (id) => document.getElementById(id);
 const RENDER_LIMIT = 400;
@@ -107,6 +107,7 @@ export function initGlossaryView() {
   $("cleanupBtn").addEventListener("click", () =>
     openCleanup({
       showFilter: showGlossaryFilter,
+      onClose: renderGlossary,
       addWord: (ko, en) => {
         const box = $("addWordBox");
         box.open = true;
@@ -240,7 +241,9 @@ function renderSortBanner(filter) {
   const banner = $("sortBanner");
   const unsorted = unsortedWords();
   const sorting = filter === "topic:unsorted";
-  if (!unsorted.length && !sortStatus) {
+  // Words you told the clean-up report to leave without a topic don't nag here (they're still in "Not sorted yet").
+  const waiting = unsorted.filter((e) => !isHidden(`sort:${e.id}`));
+  if (!(sorting ? unsorted : waiting).length && !sortStatus) {
     banner.hidden = true;
     return;
   }
@@ -249,8 +252,8 @@ function renderSortBanner(filter) {
   const show = (...parts) => banner.replaceChildren(...parts.filter(Boolean));
   if (!sorting) {
     show(
-      unsorted.length ? h("span", {}, `${unsorted.length} of your words ${unsorted.length === 1 ? "needs" : "need"} a flashcard topic.`) : null,
-      unsorted.length ? h("button", { class: "link-btn", type: "button", onclick: () => showGlossaryFilter("topic:unsorted") }, "Sort them") : null,
+      waiting.length ? h("span", {}, `${waiting.length} of your words ${waiting.length === 1 ? "needs" : "need"} a flashcard topic.`) : null,
+      waiting.length ? h("button", { class: "link-btn", type: "button", onclick: () => showGlossaryFilter("topic:unsorted") }, "Sort them") : null,
       status
     );
     return;
@@ -290,12 +293,10 @@ async function askAi(entries) {
   }
 }
 
-/** Put a word in a topic: built-in topics are saved on the word, your own topics get the word added. */
 async function placeWord(e, id, control) {
   if (control) control.disabled = true;
   try {
-    if (id.startsWith("my-")) addToMyTopic(id, e.ko);
-    else await setWordTopic(e, id);
+    await placeInTopic(e, id);
     sortStatus = `✓ ${e.ko} → ${topicTitle(id)}`;
     renderGlossary();
   } catch (error) {
@@ -313,7 +314,7 @@ function sortControls(e) {
         "button",
         { class: "sort-chip", type: "button", title: `Put ${e.ko} in ${s.title}`, onclick: (ev) => placeWord(e, s.id, ev.currentTarget) },
         h("span", { class: "sort-plus", "aria-hidden": "true" }, "＋"),
-        s.title,
+        ` ${s.title} `,
         h("span", { class: "sort-like" }, `like ${s.like}`)
       )
     );
@@ -321,7 +322,7 @@ function sortControls(e) {
   const ai = aiTopics.get(e.ko);
   if (ai && !suggested.some((s) => s.id === ai)) {
     box.append(
-      h("button", { class: "sort-chip ai", type: "button", title: "AI suggestion: check it", onclick: (ev) => placeWord(e, ai, ev.currentTarget) }, h("span", { class: "sort-plus", "aria-hidden": "true" }, "🤖"), topicTitle(ai))
+      h("button", { class: "sort-chip ai", type: "button", title: "AI suggestion: check it", onclick: (ev) => placeWord(e, ai, ev.currentTarget) }, h("span", { class: "sort-plus", "aria-hidden": "true" }, "🤖"), ` ${topicTitle(ai)}`)
     );
   }
   const chooser = h(

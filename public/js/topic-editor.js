@@ -56,7 +56,11 @@ export function openTopicEditor(id, onDone = () => {}, { words: startWords = [] 
   }
 
   form.replaceChildren(
-    h("header", {}, h("h2", {}, existing ? "Edit topic" : "New topic"), h("p", { class: "muted small" }, "Group any words to practise together. It's saved with your data, so it's on all your devices.")),
+    h(
+      "header",
+      {},
+      h("button", { type: "button", class: "modal-x", title: "Close", "aria-label": "Close", onclick: () => dialog.close() }, "×"),
+      h("h2", {}, existing ? "Edit topic" : "New topic"), h("p", { class: "muted small" }, "Group any words to practise together. It's saved with your data, so it's on all your devices.")),
     h("label", { class: "field" }, h("span", { class: "field-label" }, "Name"), name),
     h("div", { class: "field" }, h("span", { class: "field-label" }, "Words", count), chips),
     h("label", { class: "field" }, h("span", { class: "field-label" }, "Add words"), search),

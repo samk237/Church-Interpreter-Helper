@@ -24,6 +24,16 @@ describe("translateWithProviders", () => {
     const r = await translateWithProviders([failing("gemini"), fake("ollama", "Let us persevere.", false)], { text: "우리가 끝까지 인내합시다", sourceLang: "ko" });
     expect(r.provider).toBe("ollama");
   });
+  it("moves on from an AI that hangs, and stops at the overall limit", async () => {
+    const stuck = (id) => ({ id, label: id, strong: true, complete: vi.fn(() => new Promise(() => {})) });
+    const started = Date.now();
+    const r = await translateWithProviders([stuck("gemini"), fake("backup", "grace", false)], { text: "은혜", sourceLang: "ko" }, { callMs: 60, totalMs: 1500 });
+    expect(r.provider).toBe("backup");
+    await expect(translateWithProviders([stuck("a"), stuck("b")], { text: "은혜", sourceLang: "ko" }, { callMs: 1200, totalMs: 1300 })).rejects.toMatchObject({
+      detail: expect.stringMatching(/^a: no answer in 1s; b: skipped \(out of time\)$/),
+    });
+    expect(Date.now() - started).toBeLessThan(1800);
+  });
   it("reports when nothing is available", async () => {
     await expect(translateWithProviders([], { text: "x", sourceLang: "en" })).rejects.toThrow(/No AI provider/);
     await expect(translateWithProviders([failing("a")], { text: "x", sourceLang: "en" })).rejects.toMatchObject({ detail: "a: down" });

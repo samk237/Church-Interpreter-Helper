@@ -98,10 +98,11 @@ The app follows your device's theme by default. Tap the circle icon at the top r
 - **English → Korean** works too (`jealous` → 질투 / 시기 / 시기하다).
 - **Paste sermon notes or a bulletin** to see every glossary word in them, then press **Make flashcards from these** to study before the service.
 - **Words that aren't in your lists** are shown as *Not in your word lists*, with "Did you mean" suggestions from your glossary. Below that, in a separate box labelled **🤖 AI — verify**, the local AI gives its translation. For English typos, the AI also offers a spelling "Did you mean" (providance → providence).
+- **The AI never leaves you hanging.** If it hasn't answered after 6 seconds, it says *Taking longer than usual* with a **Try again** button (which usually answers at once). After 30 seconds it stops and shows **⚠ AI didn't answer** with the reason, **Try again** and **Add to my words**. On the server each AI gets about 9 seconds for a word (16 for a sentence) before the next one is tried.
 - **AI words are saved for review automatically.** Each AI answer for a single word is saved as *AI · unreviewed*, so you don't have to judge it mid-service. Next time it matches instantly, still flagged. You can tap **✓ Correct** or **Edit** right away, or review later: the **Glossary** tab shows a count badge, and its *🤖 AI — needs review* filter has ✓ (keep), Edit (fix), and ✗ (delete) for each word. Confirmed words become permanent. Unreviewed words stay out of flashcard decks.
 - **Phrases up to about a sentence** (≤ 200 characters) are translated automatically. The AI translation of the sentence comes first, using your glossary terms, with *Your terms in this sentence* listed underneath. For longer text you get a button; for full paragraphs, use Claude.
 - **English → Korean is automatic.** Type English and it does a reverse lookup in your lists, or uses the AI if the word isn't there.
-- **Numbers, worked out exactly (no AI).** `3억 5천만` → *350 million*, `1만 2천 원` → *12,000 won ≈ $8.57*, `오천여 명` → *over 5,000 people*, `수천 명` → *thousands of people*, `스무 살`, `세 시 반` → *3:30*, `11월 30일` → *November 30*, `30평` → m² and sq ft, `170센티` → 5 ft 7 in, `30도` → °F, plus Bible units (달란트, 데나리온, 규빗, 리). The answer shows as a chip while you type, before you press Enter. `350 million` turns into `3억 5천만` the other way. The exchange rate for won is in settings (**₩ per $1**). Words that only look like numbers (구원, 천사, 만세, 십일조, 백성) are left alone.
+- **Numbers, worked out exactly (no AI).** `3억 5천만` → *350 million*, `1만 2천 원` → *12,000 won ≈ $8.57*, `오천여 명` → *over 5,000 people*, `수천 명` → *thousands of people*, `스무 살`, `서른여섯` → *36* (one-letter typos like `서른여석` still read, and it says what it read), `첫째` / `세 번째` → *first* / *third*, `세 시 반` → *3:30*, `11월 30일` → *November 30*, `30평` → m² and sq ft, `170센티` → 5 ft 7 in, `30도` → °F, plus Bible units (달란트, 데나리온, 규빗, 리). The answer shows as a chip while you type, before you press Enter. `350 million` turns into `3억 5천만` the other way. The exchange rate for won is in settings (**₩ per $1**). Words that only look like numbers (구원, 천사, 만세, 십일조, 백성) are left alone.
 - **Bible names and places.** About 360 people, places, peoples and names of God in 개역한글 spellings with the ESV's English: 브엘세바 → Beersheba, 아하수에로 → Ahasuerus, 여호와 이레 → The LORD will provide. Modern spellings work too (이집트, 아테네, 메시아). Names that are also everyday words (바로, 누가, 사라, 마르다, 입다, 아이, 다소…) only match when you type them on their own, never inside a sentence you paste. Each name is checked against the bundled 개역한글 text by the tests.
 - **Pin words for this service.** Every answer has a **Pin** button, AI answers included. Pinned words stay in a strip at the top of the session with their meanings. The strip scrolls sideways when there are many (a mouse wheel works too). Tap a pin to see a long meaning in full, and × to unpin it. Pins belong to the session, so next week starts clean, and they're shared by your devices. Export includes them.
 - **Aa: bigger text** for reading at arm's length (a phone on a music stand). Tap it to go Normal → Large → Extra large. This is per device, so your phone can be big while your laptop stays normal.
@@ -112,6 +113,8 @@ Type references the way you'd jot them down:
 `Jn 3:16` · `Mt 16:16 -20` · `1Jn 3:8` · `롬 10:17` · `요한복음 3장 16-18절` · `시편 23편` · `Rom 8:1-2, 28` · `Eph 6:10-18; Jas 4:7` · `Matthew 4:23-5:2` · `Jude 3`
 
 All 66 books are supported, with English and Korean names and abbreviations. Verses appear side by side in English (ESV) and Korean (개역한글); you can switch to one language in settings (the slider icon, top right), with a Copy button. Lookups are instant and work offline, up to 200 verses per request.
+
+**Pin a passage:** a scripture answer has its own **Pin** button. Pinned passages come first in the pin strip (📖 John 15:1-11); tap one to read it in a box over the chat, without scrolling back, and × to unpin it. A new session's passage is pinned by itself, and the 📖 under the session's name opens it the same way.
 
 **Keep reading along:** under each passage, **＋ Next verse** adds the following verse to the ones already showing, so you can keep tapping it as the pastor reads on (it carries on into the next chapter). **＋ Verse before** adds the one before, and **Whole chapter** shows the whole chapter. The verse you were reading stays where it is on screen, and the longer passage is saved in the session.
 
@@ -143,10 +146,19 @@ Search Korean, English, notes, or 초성 (the search bar stays at the top while 
 
 - **Sort your words into topics.** When some of your words aren't in a flashcard topic, a note at the top says so: tap **Sort them**. Each word gets a suggested topic to tap, worked out from the words already in each topic and shown with the word it's based on, e.g. **＋ Worship, prayer & offerings** *like 중보기도* for 중보기도자. Or **choose any topic** (including your own), or **＋ New topic…** to make one with the word already in it. For words with no suggestion, **🤖 Ask AI** suggests one (labelled, so you can check it before you tap).
 - **＋ New topic** is here as well as in Flashcards.
-- **Clean-up report**: run it whenever you like. Once a week, after 2–3 services, works well, and a dot appears on the button when it's been a week. It lists words you looked up in recent services that aren't in your lists (with **Add**), AI words waiting for review, words that need a topic, possible typos (one letter away from a word you have), words you added that a list already has, words you keep missing in Flashcards, and deleted words still listed in your topics. Nothing changes until you press a button.
+- **Clean-up report**: run it whenever you like. Once a week, after 2–3 services, works well, and a dot appears on the button when it's been a week. It lists:
+  - words you looked up in recent services that aren't in your lists, with **Add**
+  - AI words waiting for review, with ✓ to keep one and ✗ to delete it
+  - words that need a topic, with the suggested topic one tap away
+  - possible typos (one letter away from a word you have)
+  - words you added that a list already has
+  - words you keep missing in Flashcards
+  - deleted words still listed in your topics
+
+  Nothing changes until you press a button. **×** on any item means no or not needed (for example, a lookup where the AI was just wrong): it hides the item for good. **Hide all** does a whole section. **Show hidden items** at the bottom brings everything back. The × at the top closes the report, and so does tapping outside it.
 
 ### Ready for Sunday? (settings)
-Open settings (the slider icon, top right) and tap **✓ Ready for Sunday? Run the check**, so you don't have to test-run the app yourself. It does each thing for real and says plainly what's wrong:
+Open settings (the slider icon, top right; it opens as its own page, and **Done** or any tab takes you back) and tap **✓ Ready for Sunday? Run the check**, so you don't have to test-run the app yourself. It does each thing for real and says plainly what's wrong:
 - the connection and your sign-in
 - whether this device has the newest version of the app (if not, **Reload now**)
 - that saving works: it saves a change and reads it back
@@ -192,7 +204,7 @@ Your **words, AI words waiting for review, flashcard progress, saved decks, sess
 - **Changes don't overwrite each other.** Each item remembers when it last changed, and the newest change wins. A phone that's been asleep can't wipe out newer progress from the PC, and deleted items stay deleted.
 - **Mac mode keeps its own copy** in `data/my-data.json`, so it works without internet. While it runs, it merges that copy with the website automatically: when it starts, when the app refreshes, and a couple of seconds after each change. The terminal shows each merge (`↕ Synced: …`). If the website can't be reached, the Mac carries on from its own copy and catches up later. This uses your Cloudflare sign-in from setup; if it ever asks, run `npx wrangler login`. To turn it off, add `SYNC_WITH_WEBSITE=off` to `.env.local`.
 - **`npm run sync`** does the same merge by hand, without starting the app. Nothing is deleted, and it's safe to run any time. `npm run sync -- --dry-run` shows what would change without changing anything.
-- **Sessions:** tap a session's name at the top (or **Sessions → Edit**) to rename it or change its passage and speaker.
+- **Sessions:** **Sessions** opens the New session page: title, passage (it shows how it reads it) and speaker (tap one of your past speakers instead of typing). **History** on that page lists every session by month, with search (title, passage in either language, speaker, date), sort (newest, oldest, last used, A–Z) and a filter for each speaker; tap one to open it. Sessions made by accident (nothing looked up or pinned, over a week old) can be deleted in one go at the bottom. Tap a session's name at the top, or **Edit** in History, to rename it or change its passage and speaker.
 - An AI word you reject (✗) isn't auto-saved again the next time the AI suggests it. You can still add it yourself.
 
 Your data is never committed to git. This repository is public; only the built-in word lists in `data/word-lists.js` are in it.
@@ -214,6 +226,7 @@ lib/reference.js           scripture reference parser (EN + KO)
 lib/scripture-service.js   passage assembly + ESV alignment (browser); lib/verse-counts.js
 lib/mt-prompt.js           AI prompts
 lib/numbers.js             Korean numbers, units and dates → English (and English amounts → Korean)
+lib/sessions.js            Sessions history: sort, search, speaker filter, month groups
 lib/topic-suggest.js       suggested flashcard topics for your words (no AI)
 data/word-lists.js         YOUR word lists (incl. Darakbang terms) + scripture lists
 data/bible-names.js        Bible people, places and names of God (개역한글 spellings, ESV English)

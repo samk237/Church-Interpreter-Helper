@@ -11,6 +11,7 @@ const VIEWS = ["interpret", "study", "glossary"];
 
 // ---------- tabs ----------
 function showView(name) {
+  setSettingsOpen(false);
   document.querySelectorAll(".tab").forEach((t) => {
     const on = t.dataset.view === name;
     t.classList.toggle("active", on);
@@ -70,12 +71,25 @@ function initTheme() {
 }
 
 // ---------- settings ----------
+// Settings is a page of its own: it covers the tab you were on, and Done (or any tab) takes you back.
+function setSettingsOpen(open) {
+  const panel = $("settingsPanel");
+  if (panel.hidden === !open) return;
+  panel.hidden = !open;
+  document.body.classList.toggle("settings-open", open);
+  $("settingsBtn").setAttribute("aria-expanded", String(open));
+  if (open) {
+    panel.scrollTop = 0;
+    refreshPhonePanel();
+  }
+}
+
 async function initSettings() {
   const panel = $("settingsPanel");
-  $("settingsBtn").addEventListener("click", () => {
-    panel.hidden = !panel.hidden;
-    $("settingsBtn").setAttribute("aria-expanded", String(!panel.hidden));
-    if (!panel.hidden) refreshPhonePanel();
+  $("settingsBtn").addEventListener("click", () => setSettingsOpen(panel.hidden));
+  $("settingsDoneBtn").addEventListener("click", () => setSettingsOpen(false));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !panel.hidden && !document.querySelector("dialog[open]")) setSettingsOpen(false);
   });
 
   const verseLang = $("verseLangSelect");

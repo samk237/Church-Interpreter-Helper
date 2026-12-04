@@ -255,15 +255,41 @@ code {
   background: var(--surface-2);
 }
 
-/* ---------- settings ---------- */
+/* ---------- settings (a page of its own, over the tab you were on) ---------- */
 .settings-panel {
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  padding: 18px 24px;
-  display: grid;
-  gap: 16px;
-  max-height: 70vh;
+  flex: 1;
+  min-height: 0;
+  background: var(--bg);
+  padding: 14px 24px max(28px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.settings-panel[hidden] {
+  display: none;
+}
+body.settings-open .view {
+  display: none !important;
+}
+.settings-row:has(> [hidden]:only-child) {
+  display: none;
+}
+.settings-head {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+.settings-head h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 1.75rem;
+  letter-spacing: -0.015em;
+}
+.settings-row + .settings-row:not(.ready-row) {
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
 }
 .settings-row {
   display: flex;
@@ -565,6 +591,15 @@ input[type="checkbox"] {
   flex: 1 1 auto;
   min-width: 0;
 }
+.session-sub {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px 12px;
+  min-width: 0;
+}
+.session-sub:not(:has(> :not([hidden]):not(:empty))) {
+  display: none;
+}
 .session-actions {
   display: flex;
   gap: 8px;
@@ -846,6 +881,13 @@ input[type="checkbox"] {
   margin-top: 12px;
   padding: 2px 0 2px 14px;
   border-left: 2px solid var(--ai);
+}
+/* the AI didn't answer: say so plainly, with Try again */
+.mt-box.mt-failed {
+  border-left-color: var(--danger);
+}
+.source-label.mt-fail {
+  color: var(--danger);
 }
 .mt-text {
   font-size: 1.15rem;
@@ -1250,6 +1292,16 @@ body[data-text-size] .chat-log .verse .ko {
   height: 2px;
   background: var(--border);
   overflow: hidden;
+}
+/* On the Progress page, the card counter ("3/25") and its bar would only confuse. */
+.showing-progress #progressText {
+  visibility: hidden;
+}
+.showing-progress .progress-track {
+  background: transparent;
+}
+.showing-progress .progress-fill {
+  display: none;
 }
 .progress-fill {
   height: 100%;
@@ -1867,9 +1919,8 @@ body[data-text-size] .chat-log .verse .ko {
   margin-top: 8px;
 }
 .sort-chip {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
+  display: inline-block; /* long topic names wrap like text; "like …" stays on one line */
+  max-width: 100%;
   min-height: 36px;
   padding: 5px 11px;
   border: 1px solid var(--accent);
@@ -1889,13 +1940,16 @@ body[data-text-size] .chat-log .verse .ko {
   background: transparent;
 }
 .sort-plus {
+  margin-right: 2px;
   color: var(--accent);
   font-weight: 700;
 }
 .sort-like {
+  margin-left: 2px;
   color: var(--muted);
   font-size: 0.82rem;
   font-weight: 400;
+  white-space: nowrap;
 }
 .g-sort .topic-pick {
   min-height: 36px;
@@ -1911,18 +1965,64 @@ body[data-text-size] .chat-log .verse .ko {
   vertical-align: 2px;
 }
 
-/* clean-up report */
-.cleanup-card {
+/* clean-up report, Sessions, a pinned passage: the title and × stay put while the rest scrolls */
+.modal-card.cleanup-card,
+.modal-card.sheet-card {
+  display: flex;
+  flex-direction: column;
   max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: hidden;
+}
+.cu-head,
+.sheet-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 !important;
+  padding: 18px 14px 14px 24px;
+  border-bottom: 1px solid var(--border);
+}
+.cu-head > div,
+.sheet-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.cu-close {
+  margin-top: -4px;
+}
+.cu-x {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  font-size: 1.45rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.cu-x:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.cu-body,
+.sheet-body {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  padding: 0 24px;
 }
 .cu-section {
   padding: 14px 0;
   border-top: 1px solid var(--border);
 }
-.cu-section:first-of-type {
-  margin-top: 12px;
+.cu-section:first-child {
+  border-top: none;
 }
 .cu-section h3 {
   display: flex;
@@ -1939,6 +2039,13 @@ body[data-text-size] .chat-log .verse .ko {
   font-weight: 700;
   color: var(--accent);
 }
+.cu-section .row-actions {
+  align-items: center;
+}
+.cu-hide-all {
+  margin-left: auto;
+  white-space: nowrap;
+}
 .cu-section p {
   margin: 4px 0 8px;
 }
@@ -1949,25 +2056,190 @@ body[data-text-size] .chat-log .verse .ko {
 }
 .cu-list li {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
-  padding: 6px 0;
+  padding: 5px 0;
   border-top: 1px solid var(--border);
 }
 .cu-main {
-  flex: 1 1 220px;
+  flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.cu-btns {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
 }
 .cu-list .ghost-btn.small {
   min-height: 34px;
   padding: 4px 11px;
 }
+.cu-list .cu-icon {
+  min-width: 38px;
+}
+.cu-sub {
+  margin-top: 4px;
+}
+.cu-list .sort-chip {
+  min-height: 34px;
+}
+.cu-body:focus,
+.sheet-body:focus {
+  outline: none;
+}
+.cu-list li.cu-more {
+  justify-content: center;
+}
 .cu-clean {
   margin: 18px 0 4px;
   color: var(--good);
   font-weight: 500;
+}
+/* a sheet's own footer (outside the scrolling part) */
+.sheet-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 24px max(14px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+}
+/* History is a page of its own: full height, so the list has room */
+.modal-card.sheet-card.tall {
+  height: calc(100dvh - 32px);
+}
+.sheet-back {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+  margin: -4px 0 0 -10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--accent);
+  font-size: 2.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.sheet-back:hover {
+  background: var(--surface-2);
+}
+.session-form {
+  padding: 16px 0 20px;
+}
+.field-hint {
+  margin: -6px 0 12px;
+  font-size: 0.85rem;
+  color: var(--scripture);
+}
+.field-hint.warn {
+  color: var(--ai);
+}
+.speaker-chips,
+.speaker-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.speaker-chips {
+  margin: -4px 0 12px;
+}
+.speaker-chips .chip,
+.speaker-filter .chip {
+  min-height: 34px;
+  padding: 4px 11px;
+}
+.speaker-chips .chip[aria-pressed="true"],
+.speaker-filter .chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+.sheet-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+}
+.sheet-actions .pill-btn {
+  margin-left: auto;
+}
+.session-history {
+  padding-bottom: 20px;
+}
+.history-tools {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+  padding: 12px 0 10px;
+  background: var(--surface);
+}
+.history-tools input {
+  flex: 1;
+  min-width: 0;
+}
+.history-tools select {
+  flex: none;
+  max-width: 42%;
+}
+.speaker-filter {
+  margin-bottom: 4px;
+}
+.history-month {
+  margin: 18px 0 2px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.history-count {
+  margin: 10px 0 0 !important;
+}
+.history-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 18px;
+}
+/* a scripture answer: its label with a Pin button */
+.scripture-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.scripture-top .source-label {
+  margin-bottom: 0;
+}
+.pin.passage {
+  border-left-color: var(--scripture);
+}
+.passage-body {
+  padding-top: 4px;
+  padding-bottom: 16px;
+}
+.cu-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 0 -24px;
+  padding: 12px 24px max(14px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
 }
 .topic-pick {
   max-width: 100%;
@@ -2038,6 +2310,34 @@ body[data-text-size] .chat-log .verse .ko {
 .modal-card header {
   margin-bottom: 4px;
 }
+.modal-card {
+  position: relative;
+}
+/* × at the top right of a dialog, so you don't have to scroll down to close it */
+.modal-x,
+.cu-close {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  font-size: 1.9rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.modal-x {
+  float: right;
+  margin: -12px -14px 0 8px;
+}
+.modal-x:hover,
+.cu-close:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
 .modal-card h2 {
   font-family: var(--font-serif);
   font-weight: 400;
@@ -2057,13 +2357,9 @@ body[data-text-size] .chat-log .verse .ko {
 .session-list {
   display: flex;
   flex-direction: column;
-  max-height: 260px;
-  overflow-y: auto;
-  margin-top: 14px;
-  border-top: 1px solid var(--border);
 }
 .session-list > p {
-  margin: 12px 0 0;
+  margin: 12px 0 8px;
 }
 .session-item {
   display: flex;
@@ -2089,6 +2385,37 @@ body[data-text-size] .chat-log .verse .ko {
 .session-meta > span:first-child {
   font-family: var(--font-serif);
   font-size: 1.12rem;
+}
+/* History rows: the title with Edit / Delete on one line, the details full width under it */
+.session-history .session-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 8px 10px 10px;
+}
+.session-history .session-meta {
+  display: contents;
+}
+.session-history .session-name {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+.session-history .session-item-actions {
+  grid-column: 2;
+  grid-row: 1;
+}
+.session-history .session-meta > .muted {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  overflow-wrap: anywhere;
+}
+.open-badge {
+  color: var(--accent);
+  border-color: currentColor;
+  font-family: var(--font-sans);
+  vertical-align: 3px;
 }
 .session-item-actions {
   display: flex;
@@ -2250,6 +2577,32 @@ body[data-text-size] .chat-log .verse .ko {
   .session-title {
     font-size: 1.2rem;
   }
+  /* title on one line, "📖 passage · speaker" on the next */
+  .session-info {
+    flex-direction: column;
+    flex-wrap: nowrap; /* one column: lines as wide as the space, so long names get "…" */
+    align-items: stretch;
+    gap: 0;
+  }
+  .session-sub {
+    display: flex;
+    gap: 8px;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 0.92rem;
+    white-space: nowrap;
+  }
+  #sessionScripture {
+    flex: none;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #sessionSpeaker {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .session-actions {
     gap: 6px;
   }
@@ -2353,6 +2706,26 @@ body[data-text-size] .chat-log .verse .ko {
   .modal-card {
     padding: 20px 18px;
   }
+  .cu-head,
+  .sheet-head {
+    padding: 14px 8px 12px 18px;
+  }
+  .cu-body,
+  .sheet-body {
+    padding: 0 18px;
+  }
+  .sheet-foot {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  .sheet-back + div {
+    margin-left: -4px;
+  }
+  .cu-footer {
+    margin: 0 -18px;
+    padding-left: 18px;
+    padding-right: 18px;
+  }
   .phone-panel .qr {
     width: 120px;
     height: 120px;
@@ -2371,6 +2744,9 @@ body[data-text-size] .chat-log .verse .ko {
   }
   .icon-btn {
     width: 32px;
+  }
+  .session-actions .ghost-btn.small {
+    padding: 5px 8px;
   }
   /* Theme is also in settings; this keeps the tabs (and the AI-review badge) on one line. */
   #themeBtn {

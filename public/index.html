@@ -48,6 +48,10 @@
     </header>
 
     <div id="settingsPanel" class="settings-panel" hidden>
+      <div class="settings-row settings-head">
+        <h2>Settings</h2>
+        <button id="settingsDoneBtn" class="ghost-btn small" type="button">Done</button>
+      </div>
       <div class="settings-row ready-row">
         <button id="readyBtn" class="pill-btn small" type="button">✓ Ready for Sunday? Run the check</button>
         <span id="readyLast" class="muted small"></span>
@@ -93,8 +97,10 @@
       <div class="session-bar">
         <div class="session-info">
           <button id="sessionTitle" class="session-title" type="button" title="Rename or edit this session">No session</button>
-          <button id="sessionScripture" class="link-btn" hidden></button>
-          <span id="sessionSpeaker" class="muted"></span>
+          <span class="session-sub">
+            <button id="sessionScripture" class="link-btn" hidden></button>
+            <span id="sessionSpeaker" class="muted"></span>
+          </span>
         </div>
         <div class="session-actions">
           <button id="textSizeBtn" class="ghost-btn small text-size-btn" type="button">Aa</button>
@@ -190,7 +196,7 @@
           <select name="topic" id="addWordTopic" aria-label="Flashcard topic"><option value="">Topic (optional)</option></select>
           <button class="pill-btn small" type="submit">Save</button>
         </form>
-        <p class="muted small">Saved with the rest of your data (shared by your devices) — becomes a deterministic match immediately.</p>
+        <p class="muted small">Saved to all your devices. From now on it answers instantly, without AI.</p>
       </details>
       <div id="glossaryTable" class="glossary-table"></div>
     </section>
@@ -205,34 +211,53 @@
       <form id="topicForm" class="modal-card"></form>
     </dialog>
 
-    <!-- ================= SESSION DIALOG ================= -->
+    <!-- ================= SESSIONS: new session, or the history of past ones ================= -->
     <dialog id="sessionDialog" class="modal">
-      <form method="dialog" class="modal-card">
-        <header>
-          <h2>Sessions</h2>
-          <p class="muted small">Keep each service's title, passage, and speaker together with its lookups.</p>
+      <div class="modal-card sheet-card" id="sessionCard">
+        <header class="sheet-head">
+          <button id="sessionBackBtn" class="sheet-back" type="button" title="Back" aria-label="Back" hidden>‹</button>
+          <div>
+            <h2 id="sessionDialogTitle">New session</h2>
+            <p id="sessionDialogHint" class="muted small"></p>
+          </div>
+          <button class="cu-close" id="sessionCloseBtn" type="button" title="Close" aria-label="Close">×</button>
         </header>
-        <section id="sessionList" class="session-list"></section>
-        <hr />
-        <h3 id="sessionFormTitle" class="form-title">New session</h3>
-        <label class="field">
-          <span class="field-label">Message title</span>
-          <input id="newTitle" placeholder="Sunday Service — Faith" />
-        </label>
-        <label class="field">
-          <span class="field-label">Scripture passage</span>
-          <input id="newScripture" placeholder="요 15:1-11 or John 15:1-11" />
-        </label>
-        <label class="field">
-          <span class="field-label">Pastor / Speaker</span>
-          <input id="newSpeaker" placeholder="Pastor Kim" />
-        </label>
-        <menu class="modal-actions">
-          <button value="cancel" class="ghost-btn">Close</button>
-          <button id="createSessionBtn" value="default" class="pill-btn">Create &amp; select</button>
-        </menu>
-      </form>
+        <div class="sheet-body" tabindex="-1" autofocus>
+          <form id="sessionForm" class="session-form" autocomplete="off">
+            <label class="field">
+              <span class="field-label">Message title</span>
+              <input id="newTitle" placeholder="Sunday Service — Faith" />
+            </label>
+            <label class="field">
+              <span class="field-label">Scripture passage</span>
+              <input id="newScripture" placeholder="요 15:1-11 or John 15:1-11" />
+            </label>
+            <p id="scripturePreview" class="field-hint" hidden></p>
+            <label class="field">
+              <span class="field-label">Pastor / Speaker</span>
+              <input id="newSpeaker" placeholder="Pastor Kim" list="speakerOptions" />
+            </label>
+            <datalist id="speakerOptions"></datalist>
+            <div id="speakerChips" class="speaker-chips" hidden></div>
+            <div class="sheet-actions">
+              <button id="historyBtn" class="ghost-btn" type="button">History</button>
+              <button id="createSessionBtn" class="pill-btn" type="submit">Create &amp; open</button>
+            </div>
+          </form>
+          <section id="sessionHistory" class="session-history" hidden>
+            <div class="history-tools">
+              <input id="sessionSearch" type="search" placeholder="Search sessions" aria-label="Search by title, passage, speaker or date" title="Title, passage, speaker or date" />
+              <select id="sessionSort" aria-label="Sort sessions"></select>
+            </div>
+            <div id="speakerFilter" class="speaker-filter" hidden></div>
+            <div id="sessionList" class="session-list"></div>
+          </section>
+        </div>
+      </div>
     </dialog>
+
+    <!-- a pinned passage, opened from the pin strip or the 📖 under the session's name -->
+    <dialog id="passageDialog" class="modal"></dialog>
 
     <script src="/js/app.js" type="module"></script>
   </body>

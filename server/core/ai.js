@@ -148,18 +148,37 @@ export function parseTranslateRequest(body) {
 }
 
 /**
+ * Time limits so a stuck AI never leaves you waiting: each call gets `callMs` (then the next AI is tried),
+ * and the whole request gets `totalMs`. The app gives up on its own after 30 seconds as well.
+ */
+export const AI_TIME = { termMs: 9000, sentenceMs: 16000, totalMs: 25000 };
+
+function clock({ callMs, totalMs }) {
+  const end = Date.now() + totalMs;
+  return (promise) => {
+    const remaining = end - Date.now();
+    if (remaining < Math.min(1000, callMs)) return Promise.reject(new Error("skipped (out of time)"));
+    const left = Math.min(callMs, remaining);
+    let timer;
+    const limit = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error(`no answer in ${Math.round(left / 1000)}s`)), left)));
+    return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+  };
+}
+
+/**
  * Translate with the first provider that answers.
  * Returns { translatedText, provider, corrected, suggestions, typedIsStandard }.
  */
-export async function translateWithProviders(providers, { text, sourceLang, hints = [] }) {
+export async function translateWithProviders(providers, { text, sourceLang, hints = [] }, time = {}) {
   const short = isShortTerm(text);
+  const timed = clock({ callMs: time.callMs ?? (short ? AI_TIME.termMs : AI_TIME.sentenceMs), totalMs: time.totalMs ?? AI_TIME.totalMs });
   const errors = [];
   for (const p of providers) {
     try {
       // Single terms: ask for JSON so the model can also suggest what was meant (English always;
       // Korean only on strong models — small models guessed Korean spellings wrong too often).
       if (short && (sourceLang === "en" || p.strong)) {
-        const parsed = parseTermResponse(await p.complete(buildTermPrompt(text, sourceLang), { json: true, maxTokens: 250 }), text, sourceLang);
+        const parsed = parseTermResponse(await timed(p.complete(buildTermPrompt(text, sourceLang), { json: true, maxTokens: 250 })), text, sourceLang);
         if (parsed) {
           return {
             translatedText: parsed.translation,
@@ -170,7 +189,7 @@ export async function translateWithProviders(providers, { text, sourceLang, hint
           };
         }
       }
-      const out = cleanModelOutput(await p.complete(buildTranslatePrompt(text, sourceLang, hints), { maxTokens: short ? 80 : 800 }));
+      const out = cleanModelOutput(await timed(p.complete(buildTranslatePrompt(text, sourceLang, hints), { maxTokens: short ? 80 : 800 })));
       if (out) return { translatedText: out, provider: p.label, corrected: null, suggestions: [], typedIsStandard: true };
       errors.push(`${p.id}: empty answer`);
     } catch (error) {
@@ -229,11 +248,12 @@ export function parseTopicResponse(raw, words, topics) {
   return out;
 }
 
-export async function suggestTopicsWithProviders(providers, { words, topics }) {
+export async function suggestTopicsWithProviders(providers, { words, topics }, time = {}) {
+  const timed = clock({ callMs: time.callMs ?? 20000, totalMs: time.totalMs ?? 45000 });
   const errors = [];
   for (const p of providers) {
     try {
-      const parsed = parseTopicResponse(await p.complete(buildTopicPrompt(words, topics), { json: true, maxTokens: 60 + words.length * 30 }), words, topics);
+      const parsed = parseTopicResponse(await timed(p.complete(buildTopicPrompt(words, topics), { json: true, maxTokens: 60 + words.length * 30 })), words, topics);
       if (parsed) return { suggestions: parsed, provider: p.label };
       errors.push(`${p.id}: unreadable answer`);
     } catch (error) {

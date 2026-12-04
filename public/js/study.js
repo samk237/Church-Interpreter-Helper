@@ -487,6 +487,7 @@ function renderSummary() {
 // ---------------------------------------------------------------------------
 function setProgressOpen(open) {
   showingProgress = open;
+  $("view-study").classList.toggle("showing-progress", open); // the card counter makes no sense here
   const btn = $("progressBtn");
   btn.setAttribute("aria-pressed", String(open));
   btn.textContent = open ? "Back to cards" : "Progress";

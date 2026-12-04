@@ -113,6 +113,11 @@ export async function setWordTopic(entry, topicId) {
   const w = ownWord(entry);
   if (w) await addCustomWord({ ...w, topics: topicId ? [topicId] : [] });
 }
+/** Put a word in a topic: built-in topics are saved on the word, your own topics get the word added. */
+export async function placeInTopic(entry, topicId) {
+  if (topicId.startsWith("my-")) addToMyTopic(topicId, entry.ko);
+  else await setWordTopic(entry, topicId);
+}
 /** Built-in topics that fit a word, from the words already in them (see lib/topic-suggest.js). No AI. */
 let suggester = { glossary: null, version: -1, fn: null };
 export function suggestTopicsFor(entry) {
@@ -190,13 +195,20 @@ export async function fetchScripture(q) {
   return lookupScripture(q);
 }
 
-export async function machineTranslate(text, sourceLang, hints = []) {
-  const r = await fetch("/api/translate", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text, sourceLang, hints }),
-  });
+export async function machineTranslate(text, sourceLang, hints = [], { signal } = {}) {
+  let r;
+  try {
+    r = await fetch("/api/translate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, sourceLang, hints }),
+      signal,
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new Error("Couldn't reach the server (no connection?).");
+  }
   const payload = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(payload.error ?? "AI unavailable");
+  if (!r.ok) throw Object.assign(new Error(payload.error ?? "AI unavailable"), { detail: payload.detail ?? "" });
   return payload;
 }
