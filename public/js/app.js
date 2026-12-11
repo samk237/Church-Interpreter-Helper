@@ -24,15 +24,8 @@ function showView(name) {
   if (name === "interpret" && !matchMedia("(pointer: coarse)").matches) $("chatInput").focus();
 }
 
-// ---------- theme: system (default) / light / dark ----------
+// ---------- theme: system (default) / light / dark (Settings) ----------
 const THEME_KEY = "cih.theme";
-// Line icons for the theme button (fixed strings, safe to set as HTML).
-const svg = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
-const themeIcon = {
-  system: svg('<circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" />'),
-  light: svg('<circle cx="12" cy="12" r="3.6" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" />'),
-  dark: svg('<path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" />'),
-};
 
 function currentTheme() {
   try {
@@ -52,8 +45,6 @@ function applyTheme(choice) {
   } catch {
     /* ignore */
   }
-  $("themeBtn").innerHTML = themeIcon[choice];
-  $("themeBtn").title = `Theme: ${choice} (tap to change)`;
   document.querySelectorAll("[data-theme-choice]").forEach((b) => {
     const on = b.dataset.themeChoice === choice;
     b.classList.toggle("active", on);
@@ -63,11 +54,25 @@ function applyTheme(choice) {
 
 function initTheme() {
   applyTheme(currentTheme());
-  $("themeBtn").addEventListener("click", () => {
-    const order = ["system", "light", "dark"];
-    applyTheme(order[(order.indexOf(currentTheme()) + 1) % order.length]);
-  });
   document.querySelectorAll("[data-theme-choice]").forEach((b) => b.addEventListener("click", () => applyTheme(b.dataset.themeChoice)));
+}
+
+// ---------- text size: bigger reading text in the Interpret tab, for a phone on a stand (Settings, this device only) ----------
+const TEXT_SIZE_KEY = "cih.textSize";
+function applyTextSize(choice) {
+  const value = ["1", "2", "3"].includes(choice) ? choice : "1";
+  if (value === "1") delete document.body.dataset.textSize;
+  else document.body.dataset.textSize = value;
+  save(TEXT_SIZE_KEY, value);
+  document.querySelectorAll("[data-size-choice]").forEach((b) => {
+    const on = b.dataset.sizeChoice === value;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-checked", String(on));
+  });
+}
+function initTextSize() {
+  applyTextSize(load(TEXT_SIZE_KEY, "1"));
+  document.querySelectorAll("[data-size-choice]").forEach((b) => b.addEventListener("click", () => applyTextSize(b.dataset.sizeChoice)));
 }
 
 // ---------- settings ----------
@@ -232,6 +237,7 @@ onGlossaryChange(() => {
 });
 
 initTheme();
+initTextSize();
 initSettings();
 initReadyCheck();
 initInterpret();

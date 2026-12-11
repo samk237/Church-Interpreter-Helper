@@ -1,6 +1,6 @@
 // Make a flashcard topic of your own, or edit / delete one you made (Flashcards → "＋ New topic").
 import { deleteMyTopic, getGlossary, myTopics, saveMyTopic } from "./state.js";
-import { h } from "./dom.js";
+import { closeOnOutsideTap, h } from "./dom.js";
 
 const $ = (id) => document.getElementById(id);
 const MAX_RESULTS = 30;
@@ -107,6 +107,10 @@ export function openTopicEditor(id, onDone = () => {}, { words: startWords = [] 
   });
   renderChips();
   renderResults();
+  // Tap outside to close, but don't lose a half-made topic by accident.
+  const before = JSON.stringify([existing?.title ?? "", words]);
+  dialog.beforeOutsideClose = () => JSON.stringify([name.value, words]) === before || confirm("Close without saving this topic?");
+  closeOnOutsideTap(dialog);
   dialog.showModal();
   (existing ? search : name).focus();
 }

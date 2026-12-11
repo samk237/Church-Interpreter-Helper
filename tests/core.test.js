@@ -40,7 +40,7 @@ describe("translateWithProviders", () => {
   });
   it("validates requests", () => {
     expect(parseTranslateRequest({ text: "", sourceLang: "ko" }).error).toBeTruthy();
-    expect(parseTranslateRequest({ text: "심방", sourceLang: "ko", hints: [{ ko: "a", en: "b" }, { bad: 1 }] })).toEqual({ text: "심방", sourceLang: "ko", hints: [{ ko: "a", en: "b" }] });
+    expect(parseTranslateRequest({ text: "심방", sourceLang: "ko", hints: [{ ko: "a", en: "b" }, { bad: 1 }] })).toEqual({ text: "심방", sourceLang: "ko", hints: [{ ko: "a", en: "b" }], speakerHints: [] });
   });
 });
 

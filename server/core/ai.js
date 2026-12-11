@@ -129,22 +129,24 @@ export function workersAiProvider({ ai, model = DEFAULT_WORKERS_AI_MODEL }) {
   };
 }
 
-/** Validate a POST /api/translate body. Returns { text, sourceLang, hints } or { error }. */
+const cleanHints = (list, max) =>
+  Array.isArray(list)
+    ? list
+        .filter((h) => h && typeof h.ko === "string" && typeof h.en === "string")
+        .slice(0, max)
+        .map((h) => ({ ko: h.ko.slice(0, 80), en: h.en.slice(0, 160) }))
+    : [];
+
+/**
+ * Validate a POST /api/translate body. Returns { text, sourceLang, hints, speakerHints } or { error }.
+ * hints = glossary words in the text; speakerHints = the session speaker's own phrases in it (see lib/speakers.js).
+ */
 export function parseTranslateRequest(body) {
-  const { text, sourceLang, hints } = body ?? {};
+  const { text, sourceLang, hints, speakerHints } = body ?? {};
   if (typeof text !== "string" || !text.trim() || !["ko", "en"].includes(sourceLang)) {
     return { error: "`text` and `sourceLang` (ko|en) are required." };
   }
-  return {
-    text: text.trim().slice(0, 2000),
-    sourceLang,
-    hints: Array.isArray(hints)
-      ? hints
-          .filter((h) => h && typeof h.ko === "string" && typeof h.en === "string")
-          .slice(0, 40)
-          .map((h) => ({ ko: h.ko.slice(0, 80), en: h.en.slice(0, 160) }))
-      : [],
-  };
+  return { text: text.trim().slice(0, 2000), sourceLang, hints: cleanHints(hints, 40), speakerHints: cleanHints(speakerHints, 10) };
 }
 
 /**
@@ -169,7 +171,7 @@ function clock({ callMs, totalMs }) {
  * Translate with the first provider that answers.
  * Returns { translatedText, provider, corrected, suggestions, typedIsStandard }.
  */
-export async function translateWithProviders(providers, { text, sourceLang, hints = [] }, time = {}) {
+export async function translateWithProviders(providers, { text, sourceLang, hints = [], speakerHints = [] }, time = {}) {
   const short = isShortTerm(text);
   const timed = clock({ callMs: time.callMs ?? (short ? AI_TIME.termMs : AI_TIME.sentenceMs), totalMs: time.totalMs ?? AI_TIME.totalMs });
   const errors = [];
@@ -178,7 +180,7 @@ export async function translateWithProviders(providers, { text, sourceLang, hint
       // Single terms: ask for JSON so the model can also suggest what was meant (English always;
       // Korean only on strong models — small models guessed Korean spellings wrong too often).
       if (short && (sourceLang === "en" || p.strong)) {
-        const parsed = parseTermResponse(await timed(p.complete(buildTermPrompt(text, sourceLang), { json: true, maxTokens: 250 })), text, sourceLang);
+        const parsed = parseTermResponse(await timed(p.complete(buildTermPrompt(text, sourceLang, speakerHints), { json: true, maxTokens: 250 })), text, sourceLang);
         if (parsed) {
           return {
             translatedText: parsed.translation,
@@ -189,7 +191,7 @@ export async function translateWithProviders(providers, { text, sourceLang, hint
           };
         }
       }
-      const out = cleanModelOutput(await timed(p.complete(buildTranslatePrompt(text, sourceLang, hints), { maxTokens: short ? 80 : 800 })));
+      const out = cleanModelOutput(await timed(p.complete(buildTranslatePrompt(text, sourceLang, hints, speakerHints), { maxTokens: short ? 80 : 800 })));
       if (out) return { translatedText: out, provider: p.label, corrected: null, suggestions: [], typedIsStandard: true };
       errors.push(`${p.id}: empty answer`);
     } catch (error) {

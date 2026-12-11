@@ -1,5 +1,5 @@
 /**
- * Your data — flashcard progress, saved decks, sessions, settings — is kept on the server
+ * Your data — flashcard progress, saved decks, sessions, settings, pastor profiles — is kept on the server
  * (Cloudflare on the website, data/my-data.json on the Mac) so every device shares it.
  * This browser keeps a copy so the app opens instantly and keeps working offline:
  *   - changes are saved here at once and sent to the server right away (retried later if offline);
@@ -8,7 +8,7 @@
  * Each item remembers when it last changed; the newest change wins.
  * (Words have their own API — see state.js.)
  */
-const COLLECTIONS = ["progress", "decks", "sessions", "prefs", "topics"];
+const COLLECTIONS = ["progress", "decks", "sessions", "prefs", "topics", "speakers"];
 const cacheKey = (c) => `cih.data.v2.${c}`;
 const PENDING_KEY = "cih.pending.v2";
 const MAX_ITEM_CHARS = 1_400_000;

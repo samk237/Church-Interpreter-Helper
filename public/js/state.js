@@ -39,6 +39,18 @@ onDataChange((changed) => {
   document.dispatchEvent(new CustomEvent("settings-changed"));
 });
 
+// ---------- pastors / speakers (profiles from your sermon videos; see lib/speakers.js) ----------
+export const speakerProfiles = () => Object.values(getAll("speakers"));
+const speakerPrefs = () => getItem("prefs", "speakers") ?? {};
+/** Korean words you took out of a speaker's flashcard deck (×), by speaker key. */
+export const hiddenFor = (key) => speakerPrefs().hidden?.[key] ?? [];
+export function hideFromSpeakerDeck(key, ko) {
+  const p = speakerPrefs();
+  setItem("prefs", "speakers", { ...p, hidden: { ...(p.hidden ?? {}), [key]: [...new Set([...hiddenFor(key), ko])] } });
+}
+// Profiles imported (or a word taken out) on another device.
+onDataChange((changed) => (changed.has("speakers") || changed.has("prefs")) && document.dispatchEvent(new Event("speakers-changed")));
+
 // ---------- glossary (word lists + custom words) ----------
 // Your word lists, plus the Bible names & places list (data/bible-names.js).
 const GLOSSARY_LISTS = [...WORD_LISTS, BIBLE_NAMES];
@@ -195,13 +207,13 @@ export async function fetchScripture(q) {
   return lookupScripture(q);
 }
 
-export async function machineTranslate(text, sourceLang, hints = [], { signal } = {}) {
+export async function machineTranslate(text, sourceLang, hints = [], { signal, speakerHints = [] } = {}) {
   let r;
   try {
     r = await fetch("/api/translate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, sourceLang, hints }),
+      body: JSON.stringify({ text, sourceLang, hints, speakerHints }),
       signal,
     });
   } catch (error) {

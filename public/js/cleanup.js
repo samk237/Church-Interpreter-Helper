@@ -16,7 +16,7 @@ import {
   unsortedWords,
 } from "./state.js";
 import { getAll, getItem, setItem } from "./sync.js";
-import { h } from "./dom.js";
+import { closeOnOutsideTap, h } from "./dom.js";
 
 const $ = (id) => document.getElementById(id);
 const DAY = 864e5;
@@ -130,6 +130,7 @@ export function openCleanup({ showFilter, addWord, onClose }) {
   const before = prefs();
   savePrefs({ ...before, lastRun: Date.now() });
   $("cleanupBtn").classList.remove("due");
+  $("glossaryMoreBtn")?.classList.remove("due");
   const expanded = new Set(); // sections showing every row
   let body = null;
 
@@ -439,8 +440,7 @@ export function openCleanup({ showFilter, addWord, onClose }) {
   }
 
   render();
-  // Tap outside the report to close it.
-  dialog.onclick = (ev) => ev.target === dialog && dialog.close();
+  closeOnOutsideTap(dialog); // tap outside the report to close it
   dialog.onclose = () => onClose?.(); // e.g. the Glossary's "need a topic" line
   dialog.showModal();
   body.scrollTop = 0;

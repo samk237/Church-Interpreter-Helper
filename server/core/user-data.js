@@ -11,10 +11,11 @@
  *   sessions  id = session id    — interpreting sessions (transcripts)
  *   prefs     id = "settings" / "study"
  *   topics    id = topic id      — flashcard topics you made in the app ({ id, title, words, createdAt })
+ *   speakers  id = speaker key   — pastor profiles made from your sermon videos (data/sermons/speakers.mjs; see lib/speakers.js)
  */
 import { removeWord, upsertWord } from "./custom-words.js";
 
-export const COLLECTIONS = ["words", "progress", "decks", "sessions", "prefs", "topics"];
+export const COLLECTIONS = ["words", "progress", "decks", "sessions", "prefs", "topics", "speakers"];
 /** Collections the browser syncs directly (words go through /api/custom-words so their rules apply). */
 export const CLIENT_COLLECTIONS = COLLECTIONS.filter((c) => c !== "words");
 

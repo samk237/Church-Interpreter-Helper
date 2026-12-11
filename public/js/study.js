@@ -1,7 +1,9 @@
-import { fetchScripture, getGlossary, myTopics, scriptureLists, topicEntries, topicIdsOf, topics, topicTitle, wordLists } from "./state.js";
+import { fetchScripture, getGlossary, hiddenFor, hideFromSpeakerDeck, myTopics, scriptureLists, speakerProfiles, topicEntries, topicIdsOf, topics, topicTitle, wordLists } from "./state.js";
 import { openTopicEditor } from "./topic-editor.js";
 import { getAll, getItem, onDataChange, setItem } from "./sync.js";
-import { h, renderPassages } from "./dom.js";
+import { h, initMenu, renderPassages } from "./dom.js";
+import { compactKorean } from "/lib/korean.js";
+import { allSpeakers, deckFor, speakerLabel } from "/lib/speakers.js";
 
 const ROUND_SIZE = 25;
 const MASTERED_BOX = 3;
@@ -34,6 +36,7 @@ let timer = null; // speed drill countdown
 let swipedAt = 0; // a swipe ends with a click; don't let it flip the card
 
 export function initStudy() {
+  initMenu($("studyMore"));
   directionSelect.value = prefs.direction;
   deckSelect.addEventListener("change", () => {
     prefs.deck = deckSelect.value;
@@ -82,6 +85,7 @@ export function initStudy() {
   narrow.addEventListener?.("change", labelDirections);
   labelDirections();
   document.addEventListener("decks-changed", populateDecks);
+  document.addEventListener("speakers-changed", populateDecks);
   document.addEventListener("keydown", onKey);
   // Another device studied or saved a deck: refresh counts and the deck list (the current card stays put).
   onDataChange((changed) => {
@@ -91,7 +95,7 @@ export function initStudy() {
       directionSelect.value = prefs.direction;
       labelSpeed();
     }
-    if (changed.has("decks") || changed.has("prefs")) populateDecks();
+    if (["decks", "prefs", "speakers", "sessions"].some((c) => changed.has(c))) populateDecks();
     if (changed.has("progress") && round) renderProgress();
   });
   populateDecks();
@@ -100,6 +104,7 @@ export function initStudy() {
 export function setStudyActive(on) {
   active = on;
   if (!on) stopTimer();
+  if (on) populateDecks(); // a pastor's deck grows with each of their sessions
   if (on && !round) startRound();
   else if (on && current && !current.flipped && !showingProgress && prefs.speed) renderCard(); // restart the clock
 }
@@ -109,6 +114,22 @@ export function refreshStudy() {
 }
 
 // ---------------------------------------------------------------------------
+// Pastors: each speaker's words (from their profile and their sessions; see lib/speakers.js)
+// ---------------------------------------------------------------------------
+const sessionList = () => Object.values(getAll("sessions"));
+const speakerDecks = () => {
+  const g = getGlossary();
+  const sessions = sessionList();
+  return allSpeakers(sessions, speakerProfiles())
+    .map((sp) => ({ sp, deck: deckFor(sp, { sessions, glossary: g, hidden: hiddenFor(sp.key) }) }))
+    .filter((x) => x.deck.entries.length + x.deck.live.length);
+};
+/** A phrase that isn't in your glossary: the English is what you said live, and the card says so. */
+const liveCard = (p) => {
+  const id = `live:${compactKorean(p.ko)}`;
+  return { id: `w:${id}`, type: "word", entry: { id, ko: p.ko, alts: [], senses: [{ en: p.en, note: "" }], lists: [], topics: [], star: false, live: true } };
+};
+
 function populateDecks() {
   const g = getGlossary();
   const studyable = g.entries.filter((e) => !e.ai);
@@ -123,6 +144,7 @@ function populateDecks() {
         ["all", `All words (${studyable.length})`],
       ],
     ],
+    ["Pastors", speakerDecks().map(({ sp, deck }) => [`speaker:${sp.key}`, `${speakerLabel(sp)} (${deck.entries.length + deck.live.length})`])],
     ["My topics", myTopics().map((t) => [`topic:${t.id}`, `${t.title} (${topicEntries(t.id).length})`])],
     [
       "Topics",
@@ -163,6 +185,10 @@ function deckCards(deckId) {
     return [...words, ...verses];
   }
   if (deckId === "topic:unsorted") return entries.filter((e) => !topicIdsOf(e).length).map(word);
+  if (deckId.startsWith("speaker:")) {
+    const found = speakerDecks().find((x) => x.sp.key === deckId.slice(8));
+    return found ? [...found.deck.entries.map(word), ...found.deck.live.map(liveCard)] : [];
+  }
   if (deckId.startsWith("topic:")) {
     return topicEntries(deckId.slice(6)).map(word);
   }
@@ -183,6 +209,7 @@ function deckCards(deckId) {
 
 /** Shown above a word: its topics, or the lists it came from if it isn't sorted into a topic yet. */
 function cardTag(e) {
+  if (e.live) return "Not in your glossary · what you said live";
   const ids = topicIdsOf(e);
   if (ids.length) return ids.map(topicTitle).join(" · ");
   return e.lists.map((l) => getGlossary().listTitles.get(l) ?? l).join(" · ");
@@ -357,6 +384,32 @@ function renderCard() {
     h("div", { class: "swipe-label swipe-good", "aria-hidden": "true" }, "Good"),
     h("div", { class: "swipe-label swipe-again", "aria-hidden": "true" }, "Again")
   );
+  const deckId = deckSelect.value;
+  if (deckId.startsWith("speaker:") && card.type === "word" && round.pool.includes(card)) {
+    const name = deckSelect.selectedOptions[0]?.textContent.replace(/\s*\(\d+\)$/, "") ?? "this pastor";
+    el.append(
+      h(
+        "button",
+        {
+          class: "card-remove",
+          type: "button",
+          title: `Not useful: take it out of ${name}'s deck (it stays in your glossary)`,
+          "aria-label": `Take ${card.entry.ko} out of this deck`,
+          onclick: (ev) => {
+            ev.stopPropagation(); // not a flip
+            hideFromSpeakerDeck(deckId.slice(8), card.entry.ko);
+            round.pool = round.pool.filter((c) => c !== card);
+            round.poolSize = round.pool.length;
+            round.queue = round.queue.filter((c) => c !== card);
+            round.total = Math.max(0, round.total - 1);
+            populateDecks();
+            next();
+          },
+        },
+        "×"
+      )
+    );
+  }
   attachSwipe(el);
   stage.replaceChildren(el);
   if (prefs.speed && card.type === "word") startTimer(el);
@@ -425,7 +478,7 @@ function attachSwipe(el) {
 function labelSpeed() {
   const btn = $("speedBtn");
   const s = prefs.speed ?? 0;
-  btn.textContent = s ? `⏱ ${s} s drill` : "⏱ Speed drill";
+  btn.textContent = s ? `⏱ Speed drill: ${s} s` : "⏱ Speed drill: off";
   btn.setAttribute("aria-pressed", String(Boolean(s)));
   btn.title = s ? `Speed drill: ${s} seconds per word (tap for ${SPEEDS[(SPEEDS.indexOf(s) + 1) % SPEEDS.length] || "off"})` : "Speed drill: answer each word before the time runs out";
 }
@@ -569,6 +622,7 @@ function renderProgressPage() {
     h(
       "div",
       { class: "progress-page" },
+      h("button", { class: "ghost-btn small pp-back", type: "button", onclick: () => toggleProgress(false) }, "‹ Back to cards"),
       h(
         "section",
         { class: "pp-summary" },

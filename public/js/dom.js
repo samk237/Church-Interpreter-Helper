@@ -17,6 +17,44 @@ export function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+/**
+ * Tap or click outside a dialog's box to close it, like its ×. A drag that starts inside (selecting text,
+ * scrolling) and ends outside doesn't count. Before closing, `dialog.beforeOutsideClose()` can say no
+ * (e.g. "discard your changes?"). Safe to call more than once.
+ */
+export function closeOnOutsideTap(dialog) {
+  if (dialog.dataset.outsideTap) return;
+  dialog.dataset.outsideTap = "1";
+  let startedOutside = false;
+  dialog.addEventListener("pointerdown", (e) => (startedOutside = e.target === dialog));
+  dialog.addEventListener("click", (e) => {
+    const outside = e.target === dialog && startedOutside;
+    startedOutside = false;
+    if (outside && dialog.open && (dialog.beforeOutsideClose?.() ?? true)) dialog.close();
+  });
+}
+
+/**
+ * A "⋯" button with a short menu of less-used tools (.more > .more-btn + .more-menu). It closes when you pick
+ * something, tap anywhere else, or press Escape.
+ */
+export function initMenu(root) {
+  const btn = root.querySelector(".more-btn");
+  const menu = root.querySelector(".more-menu");
+  const set = (open) => {
+    menu.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+  };
+  btn.addEventListener("click", () => set(menu.hidden));
+  menu.addEventListener("click", (e) => e.target.closest("[role=menuitem]") && set(false));
+  document.addEventListener("pointerdown", (e) => !menu.hidden && !root.contains(e.target) && set(false));
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || menu.hidden) return;
+    set(false);
+    btn.focus();
+  });
+}
+
 /** Plain snapshot of an entry, safe to store in session transcripts. */
 export function snapshot(entry) {
   return {

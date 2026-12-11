@@ -1,11 +1,12 @@
 import { looksLikeReference, parseReferences, formatReference } from "/lib/reference.js";
 import { extendSegments, passagesQuery } from "/lib/scripture-service.js";
 import { readNumber } from "/lib/numbers.js";
-import { addCustomWord, confirmAiWord, fetchScripture, getGlossary, load, machineTranslate, onGlossaryChange, save, settings } from "./state.js";
+import { addCustomWord, confirmAiWord, fetchScripture, getGlossary, load, machineTranslate, onGlossaryChange, save, settings, speakerProfiles } from "./state.js";
 import { getAll, onDataChange, removeItem, setItem } from "./sync.js";
 import { isShortTerm } from "/lib/mt-prompt.js";
-import { SORTS, createdOf, filterSessions, groupByMonth, lastUsed, lookupCount, passageLabels, sortSessions, speakerKey, speakersOf } from "/lib/sessions.js";
-import { download, h, renderEntry, renderPassages, snapshot } from "./dom.js";
+import { SORTS, createdOf, filterSessions, groupByMonth, lastUsed, lookupCount, passageLabels, sortSessions, speakerKey } from "/lib/sessions.js";
+import { allSpeakers, profileFor, speakerHints, speakerLabel } from "/lib/speakers.js";
+import { closeOnOutsideTap, download, h, renderEntry, renderPassages, snapshot } from "./dom.js";
 
 // Up to about one sentence is translated automatically; longer text gets a button (use Claude for paragraphs).
 const AUTO_MT_MAX_CHARS = 200;
@@ -58,12 +59,11 @@ export function initInterpret() {
   // Tap the session's name to rename it (or change its passage / speaker).
   $("sessionTitle").addEventListener("click", () => (activeSession() ? startEditing(activeSession()) : openSessionDialog("new")));
   initSessionDialog();
-  $("exportSessionBtn").addEventListener("click", exportSession);
+  $("exportSessionBtn").addEventListener("click", () => exportSession(sessions.find((s) => s.id === editingId)));
   $("sessionScripture").addEventListener("click", () => {
     const s = activeSession();
     if (s?.scripture) openPassage(s.scripture);
   });
-  initTextSize();
   // A mouse wheel scrolls the pinned words sideways.
   pinBar.addEventListener(
     "wheel",
@@ -182,7 +182,9 @@ async function runMt(data, bubble, msg) {
     controller.abort();
   }, MT_GIVE_UP_MS);
   try {
-    const r = await machineTranslate(data.query, data.language, hints, { signal: controller.signal });
+    // The pastor's own phrases in it ("영적 문제" → "spiritual problems"), from their profile: softer hints than the glossary.
+    const profile = profileFor(sessionOf(msg)?.speaker, speakerProfiles());
+    const r = await machineTranslate(data.query, data.language, hints, { signal: controller.signal, speakerHints: speakerHints(data.query, profile, getGlossary()) });
     if (data.mt?.id !== id) return; // a newer try replaced this one
     const g = getGlossary();
     const suggestions = (r.suggestions ?? []).map((s) => {
@@ -646,6 +648,9 @@ const EMPTY_AFTER_MS = 7 * 24 * 3600 * 1000;
 function initSessionDialog() {
   $("sessionForm").addEventListener("submit", onSaveSession);
   $("sessionCloseBtn").addEventListener("click", () => sessionDialog.close());
+  closeOnOutsideTap(sessionDialog);
+  closeOnOutsideTap(passageDialog);
+  document.addEventListener("speakers-changed", () => sessionDialog.open && sessionView !== "history" && renderSpeakerChoices());
   $("sessionBackBtn").addEventListener("click", () => (sessionView === "edit" ? leaveEdit() : showSessionView("new")));
   $("historyBtn").addEventListener("click", () => (sessionView === "edit" ? leaveEdit() : showSessionView("history")));
   $("newScripture").addEventListener("input", renderScripturePreview);
@@ -698,6 +703,7 @@ function showSessionView(view) {
       ? "Rename it, or change its passage or speaker."
       : "One for each service. Its lookups and pins stay with it.";
   $("createSessionBtn").textContent = editing ? "Save changes" : "Create & open";
+  $("exportRow").hidden = !editing;
   const historyBtn = $("historyBtn");
   historyBtn.textContent = editing ? "Cancel" : `History · ${sessions.length}`;
   historyBtn.hidden = !editing && !sessions.length;
@@ -722,20 +728,24 @@ function renderScripturePreview() {
 }
 
 /**
- * Speaker: a dropdown of the speakers you've had (most recent first), and "Someone new…" for a name
- * you haven't used yet, which shows the name box. With no past speakers there's just the box.
+ * Speaker: a dropdown of the speakers you've had (most recent first), then the pastors from your sermon videos,
+ * and "Someone new…" for a name you haven't used yet, which shows the name box. With nobody yet there's just the box.
+ * A session with a speaker adds to their flashcard deck; a new name starts one.
  */
 const NEW_SPEAKER = "__someone_new__";
 function renderSpeakerChoices() {
-  const speakers = speakersOf(sessions);
+  const speakers = allSpeakers(sessions, speakerProfiles());
   const select = $("speakerSelect");
   const input = $("newSpeaker");
   const current = speakerKey(input.value);
-  const known = speakers.find((sp) => sp.key === current);
+  const known = speakers.find((sp) => sp.keys.includes(current));
+  const option = (sp) => h("option", { value: sp.name }, speakerLabel(sp));
+  const had = speakers.filter((sp) => sp.count);
+  const fromVideos = speakers.filter((sp) => !sp.count);
   select.hidden = !speakers.length;
   select.replaceChildren(
     h("option", { value: "" }, "Choose a speaker"),
-    ...speakers.map((sp) => h("option", { value: sp.name }, sp.name)),
+    ...(had.length && fromVideos.length ? [h("optgroup", { label: "Your sessions" }, ...had.map(option)), h("optgroup", { label: "From your sermon videos" }, ...fromVideos.map(option))] : speakers.map(option)),
     h("option", { value: NEW_SPEAKER }, "Someone new…")
   );
   select.value = known ? known.name : current ? NEW_SPEAKER : "";
@@ -745,20 +755,21 @@ function renderSpeakerChoices() {
 
 function renderHistory() {
   $("sessionSort").value = historySort;
-  const speakers = speakersOf(sessions);
-  if (historySpeaker && !speakers.some((sp) => sp.key === historySpeaker)) historySpeaker = "";
+  const speakers = allSpeakers(sessions, speakerProfiles()).filter((sp) => sp.count);
+  const chosen = historySpeaker ? speakers.find((sp) => sp.key === historySpeaker || sp.keys.includes(historySpeaker)) : null;
+  historySpeaker = chosen?.key ?? "";
   const filter = $("speakerFilter");
   filter.hidden = !speakers.length;
   filter.replaceChildren(
     h("option", { value: "" }, `All speakers · ${sessions.length}`),
-    ...speakers.map((sp) => h("option", { value: sp.key }, `${sp.name} · ${sp.count}`))
+    ...speakers.map((sp) => h("option", { value: sp.key }, `${speakerLabel(sp)} · ${sp.count}`))
   );
   filter.value = historySpeaker;
 
   const list = $("sessionList");
   list.replaceChildren();
   if (!sessions.length) return list.append(h("p", { class: "muted small" }, "No sessions yet."));
-  const shown = sortSessions(filterSessions(sessions, { query: historyQuery, speaker: historySpeaker }), historySort);
+  const shown = sortSessions(filterSessions(sessions, { query: historyQuery, speaker: chosen?.keys ?? "" }), historySort);
   if (!shown.length) {
     list.append(
       h("p", { class: "muted small" }, "No sessions match."),
@@ -917,8 +928,7 @@ function onSaveSession(e) {
   if (scripture && looksLikeReference(scripture)) submit(scripture);
 }
 
-function exportSession() {
-  const s = activeSession();
+function exportSession(s = activeSession()) {
   if (!s) return;
   const lines = [`# ${s.title}`, ""];
   if (s.scripture) lines.push(`**Scripture:** ${s.scripture}  `);
@@ -1159,7 +1169,6 @@ async function openPassage(query) {
       )
     )
   );
-  passageDialog.onclick = (e) => e.target === passageDialog && passageDialog.close();
   passageDialog.showModal?.();
   try {
     body.replaceChildren(renderPassages(await passagePayload(query)));
@@ -1167,33 +1176,6 @@ async function openPassage(query) {
     body.replaceChildren(h("div", { class: "note" }, error.message));
   }
   body.scrollTop = 0;
-}
-
-// ---------------------------------------------------------------------------
-// Text size for reading at arm's length (this device only)
-// ---------------------------------------------------------------------------
-const TEXT_SIZES = [
-  ["1", "Aa", "Text size: normal"],
-  ["2", "Aa+", "Text size: large"],
-  ["3", "Aa++", "Text size: extra large"],
-];
-function initTextSize() {
-  const btn = $("textSizeBtn");
-  const apply = (n) => {
-    const [value, label, title] = TEXT_SIZES.find(([v]) => v === n) ?? TEXT_SIZES[0];
-    if (value === "1") delete document.body.dataset.textSize;
-    else document.body.dataset.textSize = value;
-    btn.textContent = label;
-    btn.title = `${title} (tap to change)`;
-    btn.setAttribute("aria-label", title);
-    save("cih.textSize", value);
-  };
-  btn.addEventListener("click", () => {
-    const i = TEXT_SIZES.findIndex(([v]) => v === (document.body.dataset.textSize ?? "1"));
-    apply(TEXT_SIZES[(i + 1) % TEXT_SIZES.length][0]);
-    scrollToBottom(true);
-  });
-  apply(load("cih.textSize", "1"));
 }
 
 // ---------------------------------------------------------------------------

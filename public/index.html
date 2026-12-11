@@ -36,7 +36,6 @@
       </nav>
       <button id="updateBtn" class="update-btn" type="button" title="A newer version of the app is published. Tap to reload." aria-label="Update the app" hidden>↻<span class="update-label"> Update</span></button>
       <div class="top-actions">
-        <button id="themeBtn" class="icon-btn" title="Theme" aria-label="Switch theme"></button>
         <button id="settingsBtn" class="icon-btn" title="Settings" aria-label="Settings" aria-expanded="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
             <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
@@ -66,6 +65,14 @@
             <button type="button" data-theme-choice="dark">Dark</button>
           </span>
         </span>
+        <span class="field-inline">
+          <span>Text size</span>
+          <span class="segmented" id="textSizeSegmented" role="radiogroup" aria-label="Text size in the Interpret tab (this device)">
+            <button type="button" data-size-choice="1">Normal</button>
+            <button type="button" data-size-choice="2">Large</button>
+            <button type="button" data-size-choice="3">Larger</button>
+          </span>
+        </span>
         <label class="field-inline">
           <span>Verses</span>
           <select id="verseLangSelect">
@@ -86,10 +93,11 @@
       <div class="settings-row">
         <div id="phonePanel" class="phone-panel" hidden></div>
       </div>
-      <div class="settings-row">
+      <details class="settings-row settings-about">
+        <summary>About this app</summary>
         <p class="muted small" id="healthLine"></p>
         <p class="muted small" id="syncLine"></p>
-      </div>
+      </details>
     </div>
 
     <!-- ================= INTERPRET ================= -->
@@ -103,8 +111,6 @@
           </span>
         </div>
         <div class="session-actions">
-          <button id="textSizeBtn" class="ghost-btn small text-size-btn" type="button">Aa</button>
-          <button id="exportSessionBtn" class="ghost-btn small">Export</button>
           <button id="manageSessionsBtn" class="ghost-btn small">Sessions</button>
         </div>
       </div>
@@ -148,11 +154,14 @@
         </div>
         <div class="study-meta">
           <span id="progressText" class="muted small"></span>
-          <span class="deck-tools">
-            <button id="editTopicBtn" class="text-btn" type="button" hidden>Edit topic</button>
-            <button id="speedBtn" class="text-btn" type="button" aria-pressed="false">⏱ Speed drill</button>
-            <button id="progressBtn" class="text-btn" type="button" aria-pressed="false">Progress</button>
-            <button id="newTopicBtn" class="text-btn" type="button">＋ New topic</button>
+          <span class="more" id="studyMore">
+            <button class="more-btn" type="button" title="More" aria-label="More flashcard tools" aria-haspopup="menu" aria-expanded="false">⋯</button>
+            <span class="more-menu" role="menu" hidden>
+              <button id="progressBtn" type="button" role="menuitem" aria-pressed="false">Progress</button>
+              <button id="speedBtn" type="button" role="menuitem" aria-pressed="false">⏱ Speed drill</button>
+              <button id="newTopicBtn" type="button" role="menuitem">＋ New topic</button>
+              <button id="editTopicBtn" type="button" role="menuitem" hidden>Edit this topic</button>
+            </span>
           </span>
         </div>
         <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
@@ -179,11 +188,14 @@
       </div>
       <div class="glossary-tools">
         <span id="glossaryCount" class="muted small"></span>
-        <span class="glossary-actions">
-          <button id="glossaryNewTopicBtn" class="text-btn" type="button" title="Group words into a flashcard topic">＋ New topic</button>
-          <button id="cleanupBtn" class="text-btn" type="button" title="Things to tidy up after a few services">Clean-up<span class="wide-only"> report</span></button>
-          <button id="downloadCsvBtn" class="text-btn" type="button" title="Download CSV, for Anki or a spreadsheet"><span class="wide-only">Download </span>CSV</button>
-          <button id="printGlossaryBtn" class="text-btn" type="button" title="Print a cheat sheet">Print</button>
+        <span class="more" id="glossaryMore">
+          <button class="more-btn" id="glossaryMoreBtn" type="button" title="More" aria-label="More glossary tools" aria-haspopup="menu" aria-expanded="false">⋯</button>
+          <span class="more-menu" role="menu" hidden>
+            <button id="cleanupBtn" type="button" role="menuitem" title="Things to tidy up after a few services">Clean-up report</button>
+            <button id="glossaryNewTopicBtn" type="button" role="menuitem" title="Group words into a flashcard topic">＋ New topic</button>
+            <button id="downloadCsvBtn" type="button" role="menuitem" title="For Anki or a spreadsheet">Download CSV</button>
+            <button id="printGlossaryBtn" type="button" role="menuitem">Print a cheat sheet</button>
+          </span>
         </span>
       </div>
       <div id="sortBanner" class="sort-banner" hidden></div>
@@ -238,6 +250,9 @@
               <select id="speakerSelect" hidden></select>
               <input id="newSpeaker" placeholder="Pastor Kim" aria-label="Speaker's name" />
             </div>
+            <p id="exportRow" class="sheet-extra" hidden>
+              <button id="exportSessionBtn" class="text-btn" type="button" title="Download its lookups and pins as a text file">⤓ Export this session</button>
+            </p>
             <div class="sheet-actions">
               <button id="historyBtn" class="ghost-btn" type="button">History</button>
               <button id="createSessionBtn" class="pill-btn" type="submit">Create &amp; open</button>

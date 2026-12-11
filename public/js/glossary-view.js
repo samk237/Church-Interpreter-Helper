@@ -16,7 +16,7 @@ import {
   unsortedWords,
   wordLists,
 } from "./state.js";
-import { download, h } from "./dom.js";
+import { download, h, initMenu } from "./dom.js";
 import { openTopicEditor } from "./topic-editor.js";
 import { cleanupDue, isHidden, openCleanup } from "./cleanup.js";
 
@@ -37,6 +37,7 @@ export function showGlossaryFilter(value) {
 }
 
 export function initGlossaryView() {
+  initMenu($("glossaryMore"));
   const filter = $("glossaryListFilter");
   const fillFilter = () => {
     const keep = filter.value;
@@ -135,6 +136,7 @@ export function renderGlossary() {
   $("glossaryCount").textContent = narrow.matches ? `${results.length} of ${g.size}` : `${results.length} of ${g.size} words`;
   renderSortBanner(filter);
   $("cleanupBtn").classList.toggle("due", cleanupDue());
+  $("glossaryMoreBtn").classList.toggle("due", cleanupDue()); // so you see it without opening the menu
 
   const table = $("glossaryTable");
   table.innerHTML = "";
