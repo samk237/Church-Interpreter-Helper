@@ -279,7 +279,7 @@ async function askAi(entries) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         words: entries.slice(0, 40).map((e) => ({ ko: e.ko, en: e.en })),
-        topics: topics.filter((t) => t.id !== "names").map((t) => ({ id: t.id, title: t.title })),
+        topics: topics.map((t) => ({ id: t.id, title: t.title })),
       }),
     });
     const payload = await r.json().catch(() => ({}));

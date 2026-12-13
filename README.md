@@ -17,7 +17,7 @@ Nothing needs to run on a schedule, and nothing needs to be stopped. The website
 
 | Run in this folder | When |
 |---|---|
-| **`npm run web:deploy`** | After **any change to the code**, including hand edits to the built-in word lists in `data/word-lists.js`, the Bible names in `data/bible-names.js`, or the flashcard topics in `data/topics.js`. Words added through the app don't need it. |
+| **`npm run web:deploy`** | After **any change to the code**, including hand edits to the built-in word lists in `data/word-lists.js` or the flashcard topics in `data/topics.js`. Words added through the app don't need it. |
 | `npm run sync` | Rarely. Mac mode merges with the website automatically while it runs. Use this to merge without starting the app, or `npm run sync -- --dry-run` to preview. |
 | `npm run web:setup` | To change the website password, or to swap in a new Gemini or ESV key. It publishes the site too. |
 | `npm start` / `npm run phone` | Runs Mac mode (see below). |
@@ -103,7 +103,6 @@ The app follows your device's theme by default. Settings → Theme picks System,
 - **Phrases up to about a sentence** (≤ 200 characters) are translated automatically. The AI translation of the sentence comes first, using your glossary terms, with *Your terms in this sentence* listed underneath. For longer text you get a button; for full paragraphs, use Claude.
 - **English → Korean is automatic.** Type English and it does a reverse lookup in your lists, or uses the AI if the word isn't there.
 - **Numbers, worked out exactly (no AI).** `3억 5천만` → *350 million*, `1만 2천 원` → *12,000 won ≈ $8.57*, `오천여 명` → *over 5,000 people*, `수천 명` → *thousands of people*, `스무 살`, `서른여섯` → *36* (one-letter typos like `서른여석` still read, and it says what it read), `첫째` / `세 번째` → *first* / *third*, `세 시 반` → *3:30*, `11월 30일` → *November 30*, `30평` → m² and sq ft, `170센티` → 5 ft 7 in, `30도` → °F, plus Bible units (달란트, 데나리온, 규빗, 리). The answer shows as a chip while you type, before you press Enter. `350 million` turns into `3억 5천만` the other way. The exchange rate for won is in settings (**₩ per $1**). Words that only look like numbers (구원, 천사, 만세, 십일조, 백성) are left alone.
-- **Bible names and places.** About 360 people, places, peoples and names of God in 개역한글 spellings with the ESV's English: 브엘세바 → Beersheba, 아하수에로 → Ahasuerus, 여호와 이레 → The LORD will provide. Modern spellings work too (이집트, 아테네, 메시아). Names that are also everyday words (바로, 누가, 사라, 마르다, 입다, 아이, 다소…) only match when you type them on their own, never inside a sentence you paste. Each name is checked against the bundled 개역한글 text by the tests.
 - **Pin words for this service.** Every answer has a **Pin** button, AI answers included. Pinned words stay in a strip at the top of the session with their meanings. The strip scrolls sideways when there are many (a mouse wheel works too). Tap a pin to see a long meaning in full, and × to unpin it. Pins belong to the session, so next week starts clean, and they're shared by your devices. A session's export includes them.
 - **Bigger text** for reading at arm's length (a phone on a music stand): Settings → Text size (Normal, Large, Larger). This is per device, so your phone can be big while your laptop stays normal.
 
@@ -129,8 +128,8 @@ NIV, 개역개정, and BibleGateway text are copyrighted, and there is no free A
 ### Flashcards tab
 Decks, grouped in the Deck menu:
 - **Practice:** ★ Starred, Needs review (words you missed before), and All words.
-- **Pastors:** one deck per speaker, to run through before they preach. It has the glossary words they use far more than other speakers (Bible names and basic church words left out), the words you looked up or pinned in their sessions (so each session adds to it, and a new name starts a deck), and phrases of theirs that aren't in your glossary yet, labelled *what you said live*. Tap × in a card's corner to take it out of that pastor's deck; the word stays in your glossary. The profiles come from your sermon recordings (made on the Mac, kept in your private data, never in this repo). In a pastor's session, their phrases also go to the AI as hints; your glossary still wins.
-- **Topics:** every word sorted by subject. The topics are God, Jesus & the Holy Spirit · Salvation & grace · Sin & spiritual warfare · Christian life & character · Worship, prayer & offerings · Sacraments, feasts & ceremonies · The Bible & preaching · Bible phrases (with verses) · Bible people & places · Church offices & organization · Missions, evangelism & ministry · Death, heaven & the end times · Theology, doctrine & church history · Other religions, shamanism & the occult · Darakbang terms · Emotions, personality & family · Health, illness & mental health · Society, work & news · Everyday words · Korean idioms, sayings & jokes. Words you add in the app appear in **Not sorted yet** until they're placed in a topic.
+- **Pastors:** one deck per speaker, to run through before they preach. It has the glossary words they use far more than other speakers (basic church words left out), the words you looked up or pinned in their sessions (so each session adds to it, and a new name starts a deck), and phrases of theirs still waiting in the Glossary's **AI — needs review** list, labelled *what you said live* (✓ there makes it a normal glossary word in the deck; ✗ removes it from the deck too). Tap × in a card's corner to take it out of that pastor's deck; the word stays in your glossary. The profiles come from your sermon recordings (made on the Mac, kept in your private data, never in this repo). In a pastor's session, their phrases still waiting for review also go to the AI as hints; your glossary still wins. Every AI prompt says the text is from a church message (sermon).
+- **Topics:** every word sorted by subject. The topics are God, Jesus & the Holy Spirit · Salvation & grace · Sin & spiritual warfare · Christian life & character · Worship, prayer & offerings · Sacraments, feasts & ceremonies · The Bible & preaching · Bible phrases (with verses) · Church offices & organization · Missions, evangelism & ministry · Death, heaven & the end times · Theology, doctrine & church history · Other religions, shamanism & the occult · Darakbang terms · Emotions, personality & family · Health, illness & mental health · Society, work & news · Everyday words · Korean idioms, sayings & jokes. Words you add in the app appear in **Not sorted yet** until they're placed in a topic.
 - **Scripture** lists, **Saved decks** from a sermon scan, and the **Original word lists** (Word List #1, #2, …) plus My added words.
 
 Each card shows its topic at the top. To move a built-in word to another topic, edit [`data/topics.js`](data/topics.js), then run `npm run web:deploy`.
@@ -182,7 +181,6 @@ On the website, a small **↻ Update** button also appears at the top whenever a
   ```
   `alt` holds other spellings to accept, `note` holds nuance shown in yellow, and `star` adds the word to the Starred deck.
   Then add each new word to a topic in [`data/topics.js`](data/topics.js), so it shows up in that topic's flashcard deck.
-- **A Bible name or place:** add it to [`data/bible-names.js`](data/bible-names.js) in the same format, spelled as in 개역한글 (put modern spellings in `alt`). Add `noScan: true` if it's also an everyday word. It joins the *Bible people & places* topic by itself.
 
 ## AI for words not in your lists (fallback only)
 
@@ -231,7 +229,6 @@ lib/sessions.js            Sessions history: sort, search, speaker filter, month
 lib/speakers.js            pastors: profiles + session speakers, their flashcard decks, AI hints
 lib/topic-suggest.js       suggested flashcard topics for your words (no AI)
 data/word-lists.js         YOUR word lists (incl. Darakbang terms) + scripture lists
-data/bible-names.js        Bible people, places and names of God (개역한글 spellings, ESV English)
 data/topics.js             which words go in which flashcard topic deck
 data/my-data.json          your data on the Mac (not committed — the repo is public)
 public/                    the app (index.html, styles.css, js/ — js/sync.js keeps devices in step, js/cleanup.js the

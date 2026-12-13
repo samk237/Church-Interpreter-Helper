@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { BIBLE_NAMES } from "../data/bible-names.js";
 import { TOPICS } from "../data/topics.js";
 import { WORD_LISTS } from "../data/word-lists.js";
 import { buildGlossary } from "../lib/glossary.js";
 import { englishWords, topicSuggester } from "../lib/topic-suggest.js";
 
-const g = buildGlossary([...WORD_LISTS, BIBLE_NAMES]);
+const g = buildGlossary(WORD_LISTS);
 const suggest = topicSuggester(TOPICS.map((t) => ({ id: t.id, title: t.title, words: t.words.map((ko) => g.get(ko)).filter(Boolean) })));
 const first = (ko, en) => suggest({ ko, en })[0];
 

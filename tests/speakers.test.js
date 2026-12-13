@@ -18,8 +18,15 @@ const sessions = [
 ];
 const glossary = buildGlossary(
   [{ id: "t", title: "Test", entries: [["칭의", "justification"], ["성화", "sanctification"], ["언약", "covenant"], ["기업", "inheritance"], ["렘넌트", "remnant"]] }],
-  [{ ko: "심방", en: "home visitation", status: "ai" }]
+  [
+    { ko: "심방", en: "home visitation", status: "ai" },
+    // the import puts a pastor's phrases in the Glossary's "needs review" list
+    { ko: "영적 문제", en: "spiritual problems", status: "ai" },
+    { ko: "상담", en: "counseling", status: "ai" },
+    { ko: "상담사", en: "counselors", status: "ai" },
+  ]
 );
+const rejected = { ...ji, phrases: [...ji.phrases, { ko: "대부분", en: "children" }] }; // ✗ in review: no longer a word
 
 describe("Pastors and other speakers", () => {
   it("finds a profile by any name it goes by", () => {
@@ -60,6 +67,12 @@ describe("Pastors and other speakers", () => {
     expect(deck.live).toEqual([{ ko: "영적 문제", en: "spiritual problems" }]);
   });
 
+  it("drops a phrase you rejected in review, and from the AI hints too", () => {
+    const park = { ...allSpeakers(sessions, profiles)[1], profile: rejected };
+    expect(deckFor(park, { sessions, glossary }).live.map((p) => p.ko)).toEqual(["영적 문제"]);
+    expect(speakerHints("대부분 영적 문제", rejected, glossary)).toEqual([{ ko: "영적 문제", en: "spiritual problems" }]);
+  });
+
   it("leaves out words you took out of the deck", () => {
     const park = allSpeakers(sessions, profiles)[1];
     const deck = deckFor(park, { sessions, glossary, hidden: ["성화", "영적 문제"] });
@@ -81,9 +94,11 @@ describe("Pastors and other speakers", () => {
 
     const prompt = buildTranslatePrompt("영적 문제를 진단", "ko", [{ ko: "진단", en: "diagnosis" }], [{ ko: "영적 문제", en: "spiritual problems" }]);
     expect(prompt).toMatch(/EXACTLY these glossary translations where they appear:\n- 진단 = diagnosis/);
-    expect(prompt).toMatch(/This speaker says these often.*\n- 영적 문제 = spiritual problems/);
+    expect(prompt).toMatch(/Phrases from this speaker's messages.*\n- 영적 문제 = spiritual problems/);
     expect(buildTermPrompt("영적 문제", "ko", [{ ko: "영적 문제", en: "spiritual problems" }])).toMatch(/- 영적 문제 = spiritual problems/);
-    expect(buildTranslatePrompt("영적 문제", "ko")).not.toMatch(/This speaker/);
+    expect(buildTranslatePrompt("영적 문제", "ko")).not.toMatch(/this speaker/i);
+    // every prompt just says it's from a message (sermon)
+    for (const p of [buildTranslatePrompt("x", "ko"), buildTermPrompt("x", "ko"), buildTermPrompt("x", "en")]) expect(p).toContain("Context: this is from a church message (a sermon).");
   });
 
   it("accepts speaker hints in a translate request, within limits", () => {

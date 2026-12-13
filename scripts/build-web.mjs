@@ -11,7 +11,7 @@ fs.rmSync(dist, { recursive: true, force: true });
 fs.cpSync(path.join(root, "public"), dist, { recursive: true });
 fs.cpSync(path.join(root, "lib"), path.join(dist, "lib"), { recursive: true });
 fs.mkdirSync(path.join(dist, "data"), { recursive: true });
-for (const file of ["word-lists.js", "topics.js", "bible-names.js"]) fs.copyFileSync(path.join(root, "data", file), path.join(dist, "data", file));
+for (const file of ["word-lists.js", "topics.js"]) fs.copyFileSync(path.join(root, "data", file), path.join(dist, "data", file));
 // Bible books rarely change: let the browser keep them; everything else revalidates.
 fs.writeFileSync(
   path.join(dist, "_headers"),

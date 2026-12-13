@@ -1,5 +1,4 @@
 import { WORD_LISTS, SCRIPTURE_LISTS } from "/data/word-lists.js";
-import { BIBLE_NAMES } from "/data/bible-names.js";
 import { TOPICS } from "/data/topics.js";
 import { buildGlossary } from "/lib/glossary.js";
 import { topicSuggester } from "/lib/topic-suggest.js";
@@ -52,8 +51,8 @@ export function hideFromSpeakerDeck(key, ko) {
 onDataChange((changed) => (changed.has("speakers") || changed.has("prefs")) && document.dispatchEvent(new Event("speakers-changed")));
 
 // ---------- glossary (word lists + custom words) ----------
-// Your word lists, plus the Bible names & places list (data/bible-names.js).
-const GLOSSARY_LISTS = [...WORD_LISTS, BIBLE_NAMES];
+// Your word lists (Bible names aren't kept: they come with the verse when it's read).
+const GLOSSARY_LISTS = WORD_LISTS;
 let customWords = [];
 let glossary = buildGlossary(GLOSSARY_LISTS, customWords);
 const listeners = new Set();
@@ -134,7 +133,7 @@ export async function placeInTopic(entry, topicId) {
 let suggester = { glossary: null, version: -1, fn: null };
 export function suggestTopicsFor(entry) {
   if (suggester.glossary !== glossary || suggester.version !== topicsVersion) {
-    const list = TOPICS.filter((t) => t.id !== "names").map((t) => ({ id: t.id, title: t.title, words: topicEntries(t.id) }));
+    const list = TOPICS.map((t) => ({ id: t.id, title: t.title, words: topicEntries(t.id) }));
     suggester = { glossary, version: topicsVersion, fn: topicSuggester(list) };
   }
   return suggester.fn(entry);
@@ -198,7 +197,6 @@ export function listBadge(id) {
   if (id === "custom") return "mine";
   if (id === "ai") return "AI · unreviewed";
   if (id === "thanksgiving") return "feasts";
-  if (id === "names") return "Bible names";
   return id;
 }
 

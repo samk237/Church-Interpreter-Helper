@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { TOPICS } from "../data/topics.js";
 import { WORD_LISTS } from "../data/word-lists.js";
-import { BIBLE_NAMES } from "../data/bible-names.js";
 import { buildGlossary } from "../lib/glossary.js";
 
-const g = buildGlossary([...WORD_LISTS, BIBLE_NAMES], []);
+const g = buildGlossary(WORD_LISTS, []);
 
 describe("flashcard topics (data/topics.js)", () => {
   it("has unique ids and titles", () => {

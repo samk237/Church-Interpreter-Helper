@@ -56,7 +56,7 @@ const ESV_API_KEY = (process.env.ESV_API_KEY ?? "").trim();
 const ESV_ENABLED = esvKeyUsable(ESV_API_KEY);
 
 const DATA_DIR = path.join(__dirname, "data");
-const PUBLIC_DATA_FILES = ["word-lists.js", "topics.js", "bible-names.js"];
+const PUBLIC_DATA_FILES = ["word-lists.js", "topics.js"];
 // Your words, flashcard progress, decks, sessions and settings (never committed; `npm run sync` merges it
 // with the website). Override with DATA_FILE=/path/file.json for tests / isolated runs.
 const DATA_FILE = process.env.DATA_FILE ?? path.join(DATA_DIR, "my-data.json");
