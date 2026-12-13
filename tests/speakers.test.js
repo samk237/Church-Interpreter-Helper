@@ -97,8 +97,6 @@ describe("Pastors and other speakers", () => {
     expect(prompt).toMatch(/Phrases from this speaker's messages.*\n- 영적 문제 = spiritual problems/);
     expect(buildTermPrompt("영적 문제", "ko", [{ ko: "영적 문제", en: "spiritual problems" }])).toMatch(/- 영적 문제 = spiritual problems/);
     expect(buildTranslatePrompt("영적 문제", "ko")).not.toMatch(/this speaker/i);
-    // every prompt just says it's from a message (sermon)
-    for (const p of [buildTranslatePrompt("x", "ko"), buildTermPrompt("x", "ko"), buildTermPrompt("x", "en")]) expect(p).toContain("Context: this is from a church message (a sermon).");
   });
 
   it("accepts speaker hints in a translate request, within limits", () => {

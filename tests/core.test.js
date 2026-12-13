@@ -9,10 +9,18 @@ const failing = (id) => ({ id, label: id, strong: true, complete: vi.fn(async ()
 
 describe("translateWithProviders", () => {
   it("asks strong providers for Korean did-you-mean on single words", async () => {
-    const p = fake("cloud", '{"typed_is_standard": false, "suggestions": [{"korean":"구제","english":"almsgiving"}], "english": "almsgiving"}');
+    const p = fake("cloud", '{"english": "almsgiving", "korean": "구제", "korean_means": "almsgiving", "others": []}');
     const r = await translateWithProviders([p], { text: "구재", sourceLang: "ko" });
     expect(r).toMatchObject({ translatedText: "almsgiving", corrected: "구제", typedIsStandard: false, provider: "cloud" });
     expect(p.complete.mock.calls[0][1]).toMatchObject({ json: true });
+  });
+  it("asks again for a plain translation when the AI guesses a word that sounds nothing like what was typed", async () => {
+    // What really happened on 2026-12-13: 방사선과 (radiology) came back as 방과후 (after school).
+    const answers = ['{"english": "after school", "korean": "방과후", "korean_means": "after school"}', "Department of Radiology"];
+    const p = { id: "cloud", label: "cloud", strong: true, complete: vi.fn(async () => answers.shift()) };
+    const r = await translateWithProviders([p], { text: "방사선과", sourceLang: "ko" });
+    expect(r).toMatchObject({ translatedText: "Department of Radiology", corrected: null, suggestions: [] });
+    expect(p.complete).toHaveBeenCalledTimes(2);
   });
   it("uses the plain prompt for Korean on weaker (local) models", async () => {
     const p = fake("local", "Home visitation", false);
@@ -90,7 +98,7 @@ describe("workers AI answers", () => {
     expect(workersAiText({ choices: [] })).toBe("");
   });
   it("uses Gemma 4 with thinking off, and lets it make Korean spelling guesses", async () => {
-    const run = vi.fn(async () => ({ choices: [{ message: { content: '{"typed_is_standard": false, "suggestions": [{"korean":"긍휼","english":"mercy"}], "english": "mercy"}' } }] }));
+    const run = vi.fn(async () => ({ choices: [{ message: { content: '{"english": "mercy", "korean": "긍휼", "korean_means": "mercy", "others": []}' } }] }));
     const p = workersAiProvider({ ai: { run } });
     expect(p).toMatchObject({ strong: true, label: "Cloudflare AI (Gemma 4)" });
     const r = await translateWithProviders([p], { text: "궁휼", sourceLang: "ko" });
